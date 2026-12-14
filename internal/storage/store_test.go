@@ -970,6 +970,72 @@ func (suite *storeTestSuite) TestGetListResourceVersionSemanntics() {
 	}
 }
 
+func (suite *storeTestSuite) TestGetListResourceVersionCoversConcurrentUpdate() {
+	key := suite.keyFor("test1", "default")
+	obj := suite.test.newObj("test1", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), key, obj, suite.test.newFunc(), 0))
+
+	// Update the object after the list read it, and before the list returns.
+	updatedObj := suite.test.newFunc()
+	suite.store.repository = &listHookRepository{
+		Repository: suite.store.repository,
+		afterList: func() {
+			tryUpdate := func(input runtime.Object, _ k8sstorage.ResponseMeta) (runtime.Object, *uint64, error) {
+				return input, new(uint64), nil
+			}
+			err := suite.store.GuaranteedUpdate(
+				suite.T().Context(),
+				key,
+				updatedObj,
+				false,
+				&k8sstorage.Preconditions{},
+				tryUpdate,
+				nil,
+			)
+			suite.Require().NoError(err)
+		},
+	}
+
+	listOpts := k8sstorage.ListOptions{
+		ResourceVersion: "1",
+		Predicate:       suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+	}
+	listObj := suite.test.newListFunc()
+	suite.Require().NoError(suite.store.GetList(suite.T().Context(), suite.defaultNamespaceKey(), listOpts, listObj))
+
+	// The list holds the object as it was before the update.
+	items := suite.listItems(listObj)
+	suite.Require().Len(items, 1)
+	listedMeta, ok := items[0].(metav1.Object)
+	suite.Require().True(ok)
+	suite.Equal("test1", listedMeta.GetName())
+	suite.Equal("1", listedMeta.GetResourceVersion(), "expected the list to hold the object before the update")
+
+	// The list took its version before the update took its version.
+	listMeta, ok := listObj.(metav1.ListInterface)
+	suite.Require().True(ok)
+	suite.Equal("2", listMeta.GetResourceVersion())
+
+	updatedMeta, ok := updatedObj.(metav1.Object)
+	suite.Require().True(ok)
+	suite.Equal("3", updatedMeta.GetResourceVersion())
+
+	// The NATS watcher does not run, so the event can come only from the replay.
+	watchOpts := k8sstorage.ListOptions{
+		ResourceVersion: listMeta.GetResourceVersion(),
+		Predicate:       suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+	}
+	w, err := suite.store.Watch(suite.T().Context(), suite.defaultNamespaceKey(), watchOpts)
+	suite.Require().NoError(err)
+
+	events := mustReadEvents(suite.T(), w, 1)
+	suite.Equal(watch.Added, events[0].Type)
+	replayedMeta, ok := events[0].Object.(metav1.Object)
+	suite.Require().True(ok)
+	suite.Equal("test1", replayedMeta.GetName())
+	suite.Equal("3", replayedMeta.GetResourceVersion(), "expected the watch to replay the updated object")
+}
+
 func (suite *storeTestSuite) TestGuaranteedUpdate() {
 	// seedObj is built lazily via a factory,
 	// so each subtest gets a fresh object built from the per-case newObj.
@@ -1256,4 +1322,24 @@ func mustParseFieldSelector(selector string) fields.Selector {
 		panic("failed to parse field selector: " + err.Error())
 	}
 	return fieldSelector
+}
+
+// listHookRepository runs afterList one time, after the first List read and before List returns.
+// A test uses it to write to the storage while a list is in progress.
+type listHookRepository struct {
+	repository.Repository
+
+	afterList func()
+}
+
+func (r *listHookRepository) List(ctx context.Context, db repository.Querier, namespace string, opts k8sstorage.ListOptions) ([]runtime.Object, string, error) {
+	items, continueToken, err := r.Repository.List(ctx, db, namespace, opts)
+
+	if r.afterList != nil {
+		afterList := r.afterList
+		r.afterList = nil
+		afterList()
+	}
+
+	return items, continueToken, err
 }

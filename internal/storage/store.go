@@ -378,6 +378,8 @@ func (s *store) Get(ctx context.Context, key string, opts storage.GetOptions, ob
 // A requested resource version is a lower bound for the version of the list, not a filter on the items.
 // If the requested resource version is higher than the version of the list,
 // GetList returns a "Too large resource version" error.
+// GetList takes the version of the list before it reads the objects.
+// For this reason an object in the list can have a higher version than the list.
 //
 // The storage keeps no history.
 // For this reason 'opts.ResourceVersionMatch' has no effect,
@@ -398,6 +400,20 @@ func (s *store) GetList(ctx context.Context, key string, opts storage.ListOption
 		return apierrors.NewBadRequest(fmt.Sprintf("invalid resource version: %v", err))
 	}
 
+	// The list takes its version before it reads the objects.
+	// A write that takes its version after this point gets a higher version,
+	// so a watch that starts from the list version replays it,
+	// also when the read does not hold it.
+	listResourceVersion, err := s.nextResourceVersion(ctx)
+	if err != nil {
+		return storage.NewInternalError(err)
+	}
+
+	// The storage cannot serve a version that it did not issue yet.
+	if requestedResourceVersion > listResourceVersion {
+		return storage.NewTooLargeResourceVersionError(requestedResourceVersion, listResourceVersion, 0)
+	}
+
 	namespace := s.extractKeyNamespace(key)
 	items, continueToken, err := s.repository.List(ctx, s.db, namespace, opts)
 	if err != nil {
@@ -411,18 +427,6 @@ func (s *store) GetList(ctx context.Context, key string, opts storage.ListOption
 
 	for _, item := range items {
 		itemsValue.Set(reflect.Append(itemsValue, reflect.ValueOf(item).Elem()))
-	}
-
-	// The list holds the current state, so it always gets a new resource version.
-	// A watch that starts from this version does not miss later events.
-	listResourceVersion, err := s.nextResourceVersion(ctx)
-	if err != nil {
-		return storage.NewInternalError(err)
-	}
-
-	// The storage cannot serve a version that it did not issue yet.
-	if requestedResourceVersion > listResourceVersion {
-		return storage.NewTooLargeResourceVersionError(requestedResourceVersion, listResourceVersion, 0)
 	}
 
 	if err := s.Versioner().UpdateList(listObj, listResourceVersion, continueToken, nil); err != nil {
