@@ -1,6 +1,6 @@
 module github.com/kubewarden/sbomscanner
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/aquasecurity/trivy v0.76.2
