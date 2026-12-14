@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
-	"strconv"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -417,15 +416,86 @@ func (suite *storeTestSuite) TestWatchSpecificResourceVersion() {
 	suite.Equal(updatedObj, events[1].Object)
 }
 
-func (suite *storeTestSuite) TestWatchWithLabelSelector() {
-	obj1 := suite.test.newObj("test1", "default", map[string]string{
-		"sbomscanner.kubewarden.io/test": "true",
-	}, nil)
-	err := suite.store.Create(suite.T().Context(), suite.keyFor("test1", "default"), obj1, suite.test.newFunc(), 0)
+func (suite *storeTestSuite) TestWatchSpecificResourceVersionSkipsOlderObjects() {
+	obj1 := suite.test.newObj("test1", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), suite.keyFor("test1", "default"), obj1, suite.test.newFunc(), 0))
+
+	key2 := suite.keyFor("test2", "default")
+	obj2 := suite.test.newObj("test2", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), key2, obj2, suite.test.newFunc(), 0))
+
+	opts := k8sstorage.ListOptions{
+		ResourceVersion: "2",
+		Predicate:       suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+	}
+
+	w, err := suite.store.Watch(suite.T().Context(), suite.defaultNamespaceKey(), opts)
 	suite.Require().NoError(err)
 
-	obj2 := suite.test.newObj("test2", "default", map[string]string{}, nil)
-	err = suite.store.Create(suite.T().Context(), suite.keyFor("test2", "default"), obj2, suite.test.newFunc(), 0)
+	suite.Require().NoError(suite.watcher.Setup(suite.T().Context()))
+	go suite.watcher.Start(suite.T().Context())
+
+	tryUpdate := func(input runtime.Object, _ k8sstorage.ResponseMeta) (runtime.Object, *uint64, error) {
+		return input, new(uint64), nil
+	}
+	updatedObj := suite.test.newFunc()
+	err = suite.store.GuaranteedUpdate(
+		suite.T().Context(),
+		key2,
+		updatedObj,
+		false,
+		&k8sstorage.Preconditions{},
+		tryUpdate,
+		nil,
+	)
+	suite.Require().NoError(err)
+
+	// test1 has resource version 1, so the watch does not send it.
+	events := mustReadEvents(suite.T(), w, 2)
+	suite.Equal(watch.Added, events[0].Type)
+	suite.Equal(obj2, events[0].Object)
+	addedMeta, ok := events[0].Object.(metav1.Object)
+	suite.Require().True(ok)
+	suite.Equal("2", addedMeta.GetResourceVersion(), "expected resource version 2 for the added event")
+	suite.Equal(watch.Modified, events[1].Type)
+	suite.Equal(updatedObj, events[1].Object)
+}
+
+func (suite *storeTestSuite) TestWatchSendInitialEventsWithoutBookmarks() {
+	obj1 := suite.test.newObj("test1", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), suite.keyFor("test1", "default"), obj1, suite.test.newFunc(), 0))
+
+	obj2 := suite.test.newObj("test2", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), suite.keyFor("test2", "default"), obj2, suite.test.newFunc(), 0))
+
+	opts := k8sstorage.ListOptions{
+		ResourceVersion:   "2",
+		SendInitialEvents: new(true),
+		Predicate:         suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+	}
+
+	w, err := suite.store.Watch(suite.T().Context(), suite.defaultNamespaceKey(), opts)
+	suite.Require().NoError(err)
+
+	// The client asked for initial events, so the watch sends all objects,
+	// including test1, whose resource version is lower than the requested one.
+	events := mustReadEvents(suite.T(), w, 2)
+	suite.Equal(watch.Added, events[0].Type)
+	suite.Equal(obj1, events[0].Object)
+	suite.Equal(watch.Added, events[1].Type)
+	suite.Equal(obj2, events[1].Object)
+}
+
+func (suite *storeTestSuite) TestWatchWithLabelSelector() {
+	// The object without the label is created first, so the replay reads it first.
+	unlabeledObj := suite.test.newObj("test1", "default", map[string]string{}, nil)
+	err := suite.store.Create(suite.T().Context(), suite.keyFor("test1", "default"), unlabeledObj, suite.test.newFunc(), 0)
+	suite.Require().NoError(err)
+
+	labeledObj := suite.test.newObj("test2", "default", map[string]string{
+		"sbomscanner.kubewarden.io/test": "true",
+	}, nil)
+	err = suite.store.Create(suite.T().Context(), suite.keyFor("test2", "default"), labeledObj, suite.test.newFunc(), 0)
 	suite.Require().NoError(err)
 
 	opts := k8sstorage.ListOptions{
@@ -443,7 +513,7 @@ func (suite *storeTestSuite) TestWatchWithLabelSelector() {
 	events := mustReadEvents(suite.T(), w, 1)
 	suite.Require().Len(events, 1)
 	suite.Equal(watch.Added, events[0].Type)
-	suite.Equal(obj1, events[0].Object)
+	suite.Equal(labeledObj, events[0].Object)
 }
 
 func (suite *storeTestSuite) TestWatchList() {
@@ -493,6 +563,44 @@ func (suite *storeTestSuite) TestWatchList() {
 	suite.Require().True(ok)
 	suite.Equal("true", bookmarkMeta.GetAnnotations()["k8s.io/initial-events-end"])
 	suite.NotEmpty(bookmarkMeta.GetResourceVersion())
+}
+
+func (suite *storeTestSuite) TestWatchListSpecificResourceVersion() {
+	obj1 := suite.test.newObj("test1", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), suite.keyFor("test1", "default"), obj1, suite.test.newFunc(), 0))
+
+	obj2 := suite.test.newObj("test2", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), suite.keyFor("test2", "default"), obj2, suite.test.newFunc(), 0))
+
+	predicate := suite.test.predicateFunc(labels.Everything(), fields.Everything())
+	predicate.AllowWatchBookmarks = true
+
+	opts := k8sstorage.ListOptions{
+		ResourceVersion:   "2",
+		SendInitialEvents: new(true),
+		Predicate:         predicate,
+		Recursive:         true,
+	}
+
+	w, err := suite.store.Watch(suite.T().Context(), suite.defaultNamespaceKey(), opts)
+	suite.Require().NoError(err)
+
+	// The initial events hold all objects,
+	// including test1, whose resource version is lower than the requested one.
+	events := mustReadEvents(suite.T(), w, 3)
+	suite.Equal(watch.Added, events[0].Type)
+	suite.Equal(obj1, events[0].Object)
+	suite.Equal(watch.Added, events[1].Type)
+	suite.Equal(obj2, events[1].Object)
+
+	// The bookmark carries the resource version of the list, which is the next value of the sequence.
+	bookmarkEvent := events[2]
+	suite.Equal(watch.Bookmark, bookmarkEvent.Type)
+
+	bookmarkMeta, ok := bookmarkEvent.Object.(metav1.Object)
+	suite.Require().True(ok)
+	suite.Equal("true", bookmarkMeta.GetAnnotations()["k8s.io/initial-events-end"])
+	suite.Equal("3", bookmarkMeta.GetResourceVersion())
 }
 
 // When a non-Deleted event arrives for an object the store no longer holds,
@@ -789,64 +897,75 @@ func (suite *storeTestSuite) TestGetListResourceVersionSemanntics() {
 	suite.Require().NoError(err)
 
 	tests := []struct {
-		name            string
-		resourceVersion string
-		expectedNames   []string
-		expectNewRV     bool
-		expectedListRV  string
+		name                 string
+		resourceVersion      string
+		resourceVersionMatch metav1.ResourceVersionMatch
+		expectedNames        []string
+		expectedListRV       string
+		expectTooLargeRV     bool
 	}{
 		{
 			name:            "empty RV returns all objects and generates new RV",
 			resourceVersion: "",
 			expectedNames:   []string{"test1", "test2", "test3"},
-			expectNewRV:     true,
+			expectedListRV:  "4",
 		},
 		{
 			name:            "RV 0 returns all objects and generates new RV",
 			resourceVersion: "0",
 			expectedNames:   []string{"test1", "test2", "test3"},
-			expectNewRV:     true,
+			expectedListRV:  "5",
 		},
 		{
-			name:            "specific RV filters objects with NotOlderThan semantics",
+			name:            "specific RV returns all objects and generates new RV",
 			resourceVersion: "2",
-			expectedNames:   []string{"test2", "test3"},
-			expectedListRV:  "2",
+			expectedNames:   []string{"test1", "test2", "test3"},
+			expectedListRV:  "6",
 		},
 		{
-			name:            "RV higher than all objects returns empty list",
-			resourceVersion: "100",
-			expectedNames:   []string{},
-			expectedListRV:  "100",
+			name:                 "specific RV with NotOlderThan returns all objects and generates new RV",
+			resourceVersion:      "2",
+			resourceVersionMatch: metav1.ResourceVersionMatchNotOlderThan,
+			expectedNames:        []string{"test1", "test2", "test3"},
+			expectedListRV:       "7",
+		},
+		{
+			name:            "RV of the previous list returns all objects and generates new RV",
+			resourceVersion: "7",
+			expectedNames:   []string{"test1", "test2", "test3"},
+			expectedListRV:  "8",
+		},
+		{
+			name:             "RV higher than the current one returns a too large resource version error",
+			resourceVersion:  "100",
+			expectTooLargeRV: true,
 		},
 	}
 
+	// The subtests share one resource version sequence, and each list takes one value from it.
+	// The expected list versions depend on the order of the cases.
 	for _, test := range tests {
 		suite.Run(test.name, func() {
 			opts := k8sstorage.ListOptions{
-				ResourceVersion: test.resourceVersion,
-				Predicate:       suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+				ResourceVersion:      test.resourceVersion,
+				ResourceVersionMatch: test.resourceVersionMatch,
+				Predicate:            suite.test.predicateFunc(labels.Everything(), fields.Everything()),
 			}
 
 			listObj := suite.test.newListFunc()
 			err := suite.store.GetList(suite.T().Context(), suite.defaultNamespaceKey(), opts, listObj)
+			if test.expectTooLargeRV {
+				suite.Require().Error(err)
+				suite.True(k8sstorage.IsTooLargeResourceVersion(err), "expected a too large resource version error, got: %v", err)
+				return
+			}
 			suite.Require().NoError(err)
 
 			suite.ElementsMatch(test.expectedNames, suite.listNames(listObj))
 
 			listMeta, ok := listObj.(metav1.ListInterface)
 			suite.Require().True(ok)
-
-			if test.expectNewRV {
-				suite.NotEmpty(listMeta.GetResourceVersion())
-				listRV, err := strconv.ParseUint(listMeta.GetResourceVersion(), 10, 64)
-				suite.Require().NoError(err)
-				suite.Greater(listRV, uint64(3), "list RV should be a newly generated value")
-			}
-
-			if test.expectedListRV != "" {
-				suite.Equal(test.expectedListRV, listMeta.GetResourceVersion())
-			}
+			suite.Equal(test.expectedListRV, listMeta.GetResourceVersion())
 		})
 	}
 }

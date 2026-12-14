@@ -41,7 +41,15 @@ type Repository interface {
 	Get(ctx context.Context, db Querier, name, namespace string) (runtime.Object, error)
 	// List lists objects in the given namespace with the provided list options.
 	// It also returns a continue token for pagination.
+	// It ignores the resource version in the options:
+	// the result always holds the current state.
 	List(ctx context.Context, db Querier, namespace string, opts storage.ListOptions) ([]runtime.Object, string, error)
+	// ListChangedSince lists the objects in the given namespace
+	// whose resource version is at least minResourceVersion.
+	// A minResourceVersion of 0 selects all objects.
+	// It applies the label and field selectors of the predicate.
+	// Watch uses it to replay the changes that a client missed.
+	ListChangedSince(ctx context.Context, db Querier, namespace string, minResourceVersion uint64, predicate storage.SelectionPredicate) ([]runtime.Object, error)
 	// Update updates the given object in storage.
 	// Returns an error if the object does not exist. Requires a transaction.
 	Update(ctx context.Context, tx pgx.Tx, name, namespace string, obj runtime.Object) error

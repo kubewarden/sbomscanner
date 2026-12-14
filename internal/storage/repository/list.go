@@ -20,6 +20,9 @@ import (
 
 // list executes a list query with standard filtering and pagination.
 // The caller provides the base query builder and a function to scan rows.
+// If minResourceVersion is greater than 0,
+// the result holds only the objects whose resource version is at least that value.
+// The resource version in opts has no effect.
 //
 //nolint:gocognit,funlen // Complexity is acceptable for this function.
 func list(
@@ -28,6 +31,7 @@ func list(
 	qb bob.BaseQuery[*dialect.SelectQuery],
 	namespace string,
 	opts storage.ListOptions,
+	minResourceVersion uint64,
 	newFunc func() runtime.Object,
 ) ([]runtime.Object, string, error) {
 	if namespace != "" {
@@ -42,24 +46,8 @@ func list(
 		qb.Apply(sm.Where(psql.Quote("id").GT(psql.Arg(continueID))))
 	}
 
-	// Apply resource version filtering when a specific RV is requested.
-	// Skip this during WatchList since initial events will naturally have RVs
-	// lower than the list RV.
-	//
-	// NOTE: ResourceVersionMatch is ignored. This storage always uses
-	// NotOlderThan semantics, even if Exact is specified.
-	// This matches legacy apiserver behavior from before ResourceVersionMatch
-	// was introduced in Kubernetes 1.19.
-	// True Exact semantics would require MVCC snapshots which PostgreSQL
-	// sequences don't provide.
-	if opts.ResourceVersion != "" && opts.ResourceVersion != "0" {
-		rv, err := strconv.ParseUint(opts.ResourceVersion, 10, 64)
-		if err != nil {
-			return nil, "", fmt.Errorf("invalid resource version: %w", err)
-		}
-		if opts.SendInitialEvents == nil || !*opts.SendInitialEvents {
-			qb.Apply(sm.Where(psql.Raw("(object->'metadata'->>'resourceVersion')::bigint >= ?", rv)))
-		}
+	if minResourceVersion > 0 {
+		qb.Apply(sm.Where(psql.Raw("(object->'metadata'->>'resourceVersion')::bigint >= ?", minResourceVersion)))
 	}
 
 	if opts.Predicate.Label != nil {
