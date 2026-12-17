@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"runtime/debug"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -135,11 +136,25 @@ func (s *NatsSubscriber) Run(ctx context.Context) error {
 }
 
 // handleMessage handles individual message processing.
-func (s *NatsSubscriber) handleMessage(ctx context.Context, subject string, message Message) error {
+// A panic in the handler is recovered and returned as an error,
+// so that the message is retried and eventually passed to the failure handler
+// instead of crashing the process.
+func (s *NatsSubscriber) handleMessage(ctx context.Context, subject string, message Message) (err error) {
 	handler, found := s.handlers[subject]
 	if !found {
 		return fmt.Errorf("no handler found for subject: %s", subject)
 	}
+
+	defer func() {
+		if r := recover(); r != nil {
+			s.logger.ErrorContext(ctx, "Recovered from panic while handling message",
+				"subject", subject,
+				"panic", r,
+				"stack", string(debug.Stack()),
+			)
+			err = fmt.Errorf("panic while handling message on subject %s: %v", subject, r)
+		}
+	}()
 
 	if err := handler.Handle(ctx, message); err != nil {
 		return fmt.Errorf("failed to handle message on subject %s: %w", subject, err)

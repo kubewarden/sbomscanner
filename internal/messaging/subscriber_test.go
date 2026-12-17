@@ -242,6 +242,78 @@ func TestSubscriber_Run_WithMaxRetriesExceeded(t *testing.T) {
 	require.NoError(t, err, "unexpected subscriber error")
 }
 
+func TestSubscriber_Run_WithHandlerPanic(t *testing.T) {
+	opts := natstest.DefaultTestOptions
+	opts.Port = -1 // Use a random port
+	opts.JetStream = true
+	opts.StoreDir = t.TempDir()
+	ns := natstest.RunServer(&opts)
+	defer ns.Shutdown()
+
+	nc, err := nats.Connect(ns.ClientURL())
+	require.NoError(t, err)
+	defer nc.Close()
+
+	publisher, err := NewNatsPublisher(t.Context(), nc, slog.Default())
+	require.NoError(t, err)
+
+	var attemptCount atomic.Int32
+	failureHandled := make(chan struct{}, 1)
+	done := make(chan struct{})
+
+	// Handler that always panics
+	handleFunc := func(_ Message) error {
+		attemptCount.Add(1)
+		panic("handler panic")
+	}
+
+	failureHandleFunc := func(message Message, errorMessage string) error {
+		require.Contains(t, string(message.Data()), "panic-test")
+		require.Contains(t, errorMessage, "handler panic")
+		require.Equal(t, int32(5), attemptCount.Load(), "expected exactly 5 attempts before failure handler")
+
+		failureHandled <- struct{}{}
+		return nil
+	}
+
+	testHandler := &testHandler{handleFunc: handleFunc}
+	testFailureHandler := &testFailureHandler{handleFailureFunc: failureHandleFunc}
+
+	handlers := HandlerRegistry{
+		testSubscriberSubject: testHandler,
+	}
+	retryConfig := &RetryConfig{
+		BaseDelay:   100 * time.Millisecond,
+		Jitter:      0,
+		MaxAttempts: 5,
+	}
+	subscriber, err := NewNatsSubscriber(t.Context(), nc, "test-durable-panic", handlers, testFailureHandler, retryConfig, slog.Default())
+	require.NoError(t, err, "failed to create subscriber")
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	message := []byte(`{"data":"panic-test"}`)
+	err = publisher.Publish(t.Context(), testSubscriberSubject, "id", message)
+	require.NoError(t, err, "failed to publish message")
+
+	go func() {
+		err = subscriber.Run(ctx)
+		close(done)
+	}()
+
+	select {
+	case <-failureHandled:
+	// Success, failure handler was called
+	case <-time.After(5 * time.Second):
+		require.Fail(t, "timed out waiting for failure handler after handler panics")
+	}
+
+	cancel()
+	<-done
+	require.NoError(t, err, "unexpected subscriber error")
+}
+
 func TestSubscriber_handleMessage(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -279,6 +351,17 @@ func TestSubscriber_handleMessage(t *testing.T) {
 				return errors.New("handler error")
 			},
 			expectedError: "failed to handle message on subject sbomscanner.subscriber.test: handler error",
+		},
+		{
+			name:    "handler panic",
+			subject: testSubscriberSubject,
+			message: testMessage{
+				data: []byte("data"),
+			},
+			handleFunc: func(_ Message) error {
+				panic("handler panic")
+			},
+			expectedError: "panic while handling message on subject sbomscanner.subscriber.test: handler panic",
 		},
 	}
 
