@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 
 	"github.com/nats-io/nats.go"
 	"go.opentelemetry.io/otel/attribute"
@@ -166,8 +167,8 @@ func (w *natsWatcher) processMessage(ctx context.Context, msg *nats.Msg) (watch.
 		obj = rehydrated
 	}
 
-	if err := w.watchBroadcaster.Action(payload.EventType, obj); err != nil {
-		return payload.EventType, fmt.Errorf("failed to broadcast action while handling message: %w", err)
+	if err := w.store.broadcaster.broadcastLocal(payload.EventType, obj); err != nil {
+		return payload.EventType, err
 	}
 
 	w.logger.DebugContext(ctx, "Broadcasted watch event",
@@ -227,6 +228,9 @@ type natsBroadcaster struct {
 	instrumentation  *Instrumentation
 	logger           *slog.Logger
 	transform        cache.TransformFunc
+	// mu serializes the local broadcast with the replay and registration of a new watcher.
+	// No event is broadcast locally between a watcher's replay snapshot and its registration.
+	mu sync.RWMutex
 }
 
 func newNatsBroadcaster(nc *nats.Conn,
@@ -266,6 +270,33 @@ func (b *natsBroadcaster) WatchWithPrefix(events []watch.Event) (watch.Interface
 	}
 
 	return watch, nil
+}
+
+// WatchWithReplay registers a watcher that first receives the events returned by replay.
+// It holds mu for writing across both steps, so no local broadcast falls between the replay snapshot and the registration.
+func (b *natsBroadcaster) WatchWithReplay(replay func() ([]watch.Event, error)) (watch.Interface, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	events, err := replay()
+	if err != nil {
+		return nil, err
+	}
+
+	return b.WatchWithPrefix(events)
+}
+
+// broadcastLocal delivers one event to the watchers of this replica.
+// It holds mu for reading, so it waits for a registration in progress to finish.
+func (b *natsBroadcaster) broadcastLocal(eventType watch.EventType, obj runtime.Object) error {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+
+	if err := b.watchBroadcaster.Action(eventType, obj); err != nil {
+		return fmt.Errorf("failed to broadcast action: %w", err)
+	}
+
+	return nil
 }
 
 // Action publishes an event to NATS so every storage replica rebroadcasts it locally.

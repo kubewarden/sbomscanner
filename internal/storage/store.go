@@ -262,12 +262,14 @@ func (s *store) Watch(ctx context.Context, key string, opts storage.ListOptions)
 	}
 
 	if opts.ResourceVersion == "0" {
-		obj := s.newFunc()
-		if err := s.Get(ctx, key, storage.GetOptions{}, obj); err != nil {
-			return nil, err
-		}
+		return s.broadcaster.WatchWithReplay(func() ([]watch.Event, error) {
+			obj := s.newFunc()
+			if err := s.Get(ctx, key, storage.GetOptions{}, obj); err != nil {
+				return nil, err
+			}
 
-		return s.broadcaster.WatchWithPrefix([]watch.Event{{Type: watch.Added, Object: obj}})
+			return []watch.Event{{Type: watch.Added, Object: obj}}, nil
+		})
 	}
 
 	requestedResourceVersion, err := s.Versioner().ParseResourceVersion(opts.ResourceVersion)
@@ -282,20 +284,22 @@ func (s *store) Watch(ctx context.Context, key string, opts storage.ListOptions)
 		minResourceVersion = 0
 	}
 
-	objects, err := s.repository.ListChangedSince(ctx, s.db, s.extractKeyNamespace(key), minResourceVersion, opts.Predicate)
-	if err != nil {
-		return nil, storage.NewInternalError(err)
-	}
+	return s.broadcaster.WatchWithReplay(func() ([]watch.Event, error) {
+		objects, err := s.repository.ListChangedSince(ctx, s.db, s.extractKeyNamespace(key), minResourceVersion, opts.Predicate)
+		if err != nil {
+			return nil, storage.NewInternalError(err)
+		}
 
-	events := make([]watch.Event, 0, len(objects))
-	for _, obj := range objects {
-		events = append(events, watch.Event{
-			Type:   watch.Added,
-			Object: obj,
-		})
-	}
+		events := make([]watch.Event, 0, len(objects))
+		for _, obj := range objects {
+			events = append(events, watch.Event{
+				Type:   watch.Added,
+				Object: obj,
+			})
+		}
 
-	return s.broadcaster.WatchWithPrefix(events)
+		return events, nil
+	})
 }
 
 // watchList implements the WatchList (streaming list) pattern introduced in Kubernetes 1.33.
