@@ -25,7 +25,6 @@ import (
 	"k8s.io/apimachinery/pkg/watch"
 	k8sstorage "k8s.io/apiserver/pkg/storage"
 	"k8s.io/client-go/tools/cache"
-	"k8s.io/utils/ptr"
 
 	storagev1alpha1 "github.com/kubewarden/sbomscanner/api/storage/v1alpha1"
 	"github.com/kubewarden/sbomscanner/internal/storage/repository"
@@ -272,7 +271,7 @@ func (suite *storeTestSuite) TestDelete() {
 		},
 		{
 			name:          "deletion fails with incorrect UID precondition",
-			preconditions: &k8sstorage.Preconditions{UID: ptr.To(types.UID("incorrect-uid"))},
+			preconditions: &k8sstorage.Preconditions{UID: new(types.UID("incorrect-uid"))},
 			validateDeletion: func(_ context.Context, _ runtime.Object) error {
 				return nil
 			},
@@ -896,7 +895,7 @@ func (suite *storeTestSuite) TestGuaranteedUpdate() {
 			name: "preconditions failed",
 			key:  suite.keyFor("test2", "default"),
 			preconditions: &k8sstorage.Preconditions{
-				UID: ptr.To(types.UID("incorrect-uid")),
+				UID: new(types.UID("incorrect-uid")),
 			},
 			tryUpdate: func(_ runtime.Object, _ k8sstorage.ResponseMeta) (runtime.Object, *uint64, error) {
 				suite.Fail("tryUpdate should not be called when preconditions fail")
