@@ -3,13 +3,13 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "ghcr.io/kubewarden/sbomscanner/test-assets/golang@sha256:216cb428a7a53a75ef7806ed1120c409253e3e65bddc6ae0c21f5cd2faf92324",
-  "documentNamespace": "http://trivy.dev/container_image/ghcr.io/kubewarden/sbomscanner/test-assets/golang@sha256:216cb428a7a53a75ef7806ed1120c409253e3e65bddc6ae0c21f5cd2faf92324-68da3573-6c57-41f8-a32c-ac5da2564469",
+  "documentNamespace": "http://trivy.dev/container_image/ghcr.io/kubewarden/sbomscanner/test-assets/golang@sha256:216cb428a7a53a75ef7806ed1120c409253e3e65bddc6ae0c21f5cd2faf92324-fb5465b0-4106-452d-b409-496020f16bbb",
   "creationInfo": {
     "creators": [
       "Organization: aquasecurity",
       "Tool: trivy-dev"
     ],
-    "created": "2026-04-10T05:50:25Z"
+    "created": "2026-12-18T10:23:02Z"
   },
   "packages": [
     {
@@ -30,61 +30,61 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "DiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "DiffID: sha256:48cfd0228de858aa179e1a2b007f6a91f57de96bf91f1be697db5820a1d6e19a"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "DiffID: sha256:6edd0e57c4bd70ddd3c715743685578ebf76a2b0d68601b90935307e8687c4df"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "DiffID: sha256:9ecc642e0fb12c61a4e09d9e92fb016169c4bb77f2464db9f8726ffa4c6ac7bc"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "DiffID: sha256:ba0fa1c02ad8e7d6661fd3b2f0151f09a2a12306695b272c6914366bc7a16973"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "ImageID: sha256:9b426f4b4a5110728041df8d63cfd6dd1dcdb5bf99a9f5becf7c8e79d6062048"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "Reference: ghcr.io/kubewarden/sbomscanner/test-assets/golang@sha256:216cb428a7a53a75ef7806ed1120c409253e3e65bddc6ae0c21f5cd2faf92324"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "RepoDigest: ghcr.io/kubewarden/sbomscanner/test-assets/golang@sha256:216cb428a7a53a75ef7806ed1120c409253e3e65bddc6ae0c21f5cd2faf92324"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "SchemaVersion: 2"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "Size: 351614976"
         }
@@ -92,7 +92,7 @@
     },
     {
       "name": "alpine-baselayout",
-      "SPDXID": "SPDXRef-Package-d102c7757ea07faf",
+      "SPDXID": "SPDXRef-Package-bf7dd398bbfa2af8",
       "versionInfo": "3.2.0-r3",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -117,33 +117,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: alpine-baselayout@3.2.0-r3"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:e8c02efa686bf960e9fdfa7939af6974b6fcef1e"
         }
       ]
     },
     {
       "name": "alpine-keys",
-      "SPDXID": "SPDXRef-Package-1178a4a6ded8398c",
+      "SPDXID": "SPDXRef-Package-b1f5d5be3df85659",
       "versionInfo": "2.1-r2",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -168,33 +174,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: alpine-keys@2.1-r2"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:319c69fa5c7f2985ade9944a3fcac6c81a76402e"
         }
       ]
     },
     {
       "name": "apk-tools",
-      "SPDXID": "SPDXRef-Package-8f841b5bb77fe029",
+      "SPDXID": "SPDXRef-Package-d363034272778bc6",
       "versionInfo": "2.10.4-r3",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -219,33 +231,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: apk-tools@2.10.4-r3"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:99f7a72662ad91789a3017c8d2d50c4b374929b4"
         }
       ]
     },
     {
       "name": "busybox",
-      "SPDXID": "SPDXRef-Package-18197a664aa773e6",
+      "SPDXID": "SPDXRef-Package-9b9be4071204fc4e",
       "versionInfo": "1.31.1-r9",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -270,33 +288,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: busybox@1.31.1-r9"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:d74ec83d562a8bc05ab9a9fac8458af5636c3808"
         }
       ]
     },
     {
       "name": "ca-certificates",
-      "SPDXID": "SPDXRef-Package-27e857c1897e7654",
+      "SPDXID": "SPDXRef-Package-37d9700bb971f0bf",
       "versionInfo": "20191127-r0",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -321,33 +345,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:9ecc642e0fb12c61a4e09d9e92fb016169c4bb77f2464db9f8726ffa4c6ac7bc"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:75713e636f3d39d3f2654c04e99be412afb204d9a236849bd298a759cbf05081"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: ca-certificates@20191127-r0"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:df05f2e2ced5590af302f12e13c094035e153cd9"
         }
       ]
     },
     {
       "name": "ca-certificates-cacert",
-      "SPDXID": "SPDXRef-Package-ce5e7063ebe76b1f",
+      "SPDXID": "SPDXRef-Package-d99c1b1de7ba2632",
       "versionInfo": "20191127-r0",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -372,33 +402,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: ca-certificates-cacert@20191127-r0"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:0af37f2ee6482e580e10469ed03430a84b4f13ba"
         }
       ]
     },
     {
       "name": "libc-utils",
-      "SPDXID": "SPDXRef-Package-618313821f913b33",
+      "SPDXID": "SPDXRef-Package-9178a20021ce0df2",
       "versionInfo": "0.7.2-r0",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -423,33 +459,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: libc-utils@0.7.2-r0"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:3fbdd142aa041f03c236aa3adf5b2c8bb78692d1"
         }
       ]
     },
     {
       "name": "libcrypto1.1",
-      "SPDXID": "SPDXRef-Package-dcc77f5b6632c356",
+      "SPDXID": "SPDXRef-Package-becb320b983f5324",
       "versionInfo": "1.1.1d-r3",
       "supplier": "Organization: Timo Teras \u003ctimo.teras@iki.fi\u003e",
       "downloadLocation": "NONE",
@@ -474,33 +516,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: libcrypto1.1@1.1.1d-r3"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:db5e916a0fb91b63abe2f0200a15a02cc3442870"
         }
       ]
     },
     {
       "name": "libssl1.1",
-      "SPDXID": "SPDXRef-Package-edddce0804068457",
+      "SPDXID": "SPDXRef-Package-a2ab371972770749",
       "versionInfo": "1.1.1d-r3",
       "supplier": "Organization: Timo Teras \u003ctimo.teras@iki.fi\u003e",
       "downloadLocation": "NONE",
@@ -525,33 +573,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: libssl1.1@1.1.1d-r3"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:965de405254c9859049ce0b32c033507a26b3048"
         }
       ]
     },
     {
       "name": "libtls-standalone",
-      "SPDXID": "SPDXRef-Package-8a598c544b92cbdd",
+      "SPDXID": "SPDXRef-Package-f6ee1c6aea9a748e",
       "versionInfo": "2.9.1-r0",
       "supplier": "NOASSERTION",
       "downloadLocation": "NONE",
@@ -576,33 +630,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: libtls-standalone@2.9.1-r0"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:126c22c77d2ec984ba02b4436adb64cae2af3c4d"
         }
       ]
     },
     {
       "name": "musl",
-      "SPDXID": "SPDXRef-Package-4e5da63cef00d76e",
+      "SPDXID": "SPDXRef-Package-5f7678089a301d2a",
       "versionInfo": "1.1.24-r0",
       "supplier": "Organization: Timo Teräs \u003ctimo.teras@iki.fi\u003e",
       "downloadLocation": "NONE",
@@ -627,33 +687,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: musl@1.1.24-r0"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:7507b4c9c3b05ff17817488a5095f48129e384fb"
         }
       ]
     },
     {
       "name": "musl-utils",
-      "SPDXID": "SPDXRef-Package-d1338d4cb31788ff",
+      "SPDXID": "SPDXRef-Package-881c33e247447499",
       "versionInfo": "1.1.24-r0",
       "supplier": "Organization: Timo Teräs \u003ctimo.teras@iki.fi\u003e",
       "downloadLocation": "NONE",
@@ -678,33 +744,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: musl-utils@1.1.24-r0"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:b88c3f4cf495927fff1737f22c3420e7579244b5"
         }
       ]
     },
     {
       "name": "scanelf",
-      "SPDXID": "SPDXRef-Package-1591b3cc11172f3f",
+      "SPDXID": "SPDXRef-Package-bbbe46eeb2b228f8",
       "versionInfo": "1.2.4-r0",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -729,33 +801,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: scanelf@1.2.4-r0"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:52ebbe710fe0a504c0cae2981281fb575dd05f78"
         }
       ]
     },
     {
       "name": "ssl_client",
-      "SPDXID": "SPDXRef-Package-eec18cd31d96a405",
+      "SPDXID": "SPDXRef-Package-cb0dd399668a164e",
       "versionInfo": "1.31.1-r9",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -780,33 +858,39 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: ssl_client@1.31.1-r9"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:356dc2455dd67707429114990c6383ead5c984d2"
         }
       ]
     },
     {
       "name": "zlib",
-      "SPDXID": "SPDXRef-Package-ccad7f83da2c74ce",
+      "SPDXID": "SPDXRef-Package-fe54495c9857fd79",
       "versionInfo": "1.2.11-r3",
       "supplier": "Organization: Natanael Copa \u003cncopa@alpinelinux.org\u003e",
       "downloadLocation": "NONE",
@@ -831,27 +915,33 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDiffID: sha256:3bec41b25b6e0036c44a9be70527a8e9b84e671deb2a43dd88f147f6c7ea0e2d"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "LayerDigest: sha256:cd95c8a93e39dcaa0634a65d5b86a88bcd5c3092adb1f96504a7030faa165123"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgID: zlib@1.2.11-r3"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "PkgType: alpine"
+        },
+        {
+          "annotator": "Tool: trivy-dev",
+          "annotationDate": "2026-12-18T10:23:02Z",
+          "annotationType": "OTHER",
+          "comment": "SourcedDigest: apk-installed-db:sha1:c1c41b0fb8cc9cda4c8f0d4ca26e37914a52be2f"
         }
       ]
     },
@@ -867,13 +957,13 @@
       "annotations": [
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "Class: os-pkgs"
         },
         {
           "annotator": "Tool: trivy-dev",
-          "annotationDate": "2026-04-10T05:50:25Z",
+          "annotationDate": "2026-12-18T10:23:02Z",
           "annotationType": "OTHER",
           "comment": "Type: alpine"
         }
@@ -893,152 +983,152 @@
     },
     {
       "spdxElementId": "SPDXRef-OperatingSystem-d091144cc587ac63",
-      "relatedSpdxElement": "SPDXRef-Package-1178a4a6ded8398c",
+      "relatedSpdxElement": "SPDXRef-Package-37d9700bb971f0bf",
       "relationshipType": "CONTAINS"
     },
     {
       "spdxElementId": "SPDXRef-OperatingSystem-d091144cc587ac63",
-      "relatedSpdxElement": "SPDXRef-Package-27e857c1897e7654",
+      "relatedSpdxElement": "SPDXRef-Package-9178a20021ce0df2",
       "relationshipType": "CONTAINS"
     },
     {
       "spdxElementId": "SPDXRef-OperatingSystem-d091144cc587ac63",
-      "relatedSpdxElement": "SPDXRef-Package-618313821f913b33",
+      "relatedSpdxElement": "SPDXRef-Package-b1f5d5be3df85659",
       "relationshipType": "CONTAINS"
     },
     {
       "spdxElementId": "SPDXRef-OperatingSystem-d091144cc587ac63",
-      "relatedSpdxElement": "SPDXRef-Package-8f841b5bb77fe029",
+      "relatedSpdxElement": "SPDXRef-Package-bf7dd398bbfa2af8",
       "relationshipType": "CONTAINS"
     },
     {
       "spdxElementId": "SPDXRef-OperatingSystem-d091144cc587ac63",
-      "relatedSpdxElement": "SPDXRef-Package-d102c7757ea07faf",
+      "relatedSpdxElement": "SPDXRef-Package-cb0dd399668a164e",
       "relationshipType": "CONTAINS"
     },
     {
       "spdxElementId": "SPDXRef-OperatingSystem-d091144cc587ac63",
-      "relatedSpdxElement": "SPDXRef-Package-eec18cd31d96a405",
+      "relatedSpdxElement": "SPDXRef-Package-d363034272778bc6",
       "relationshipType": "CONTAINS"
     },
     {
-      "spdxElementId": "SPDXRef-Package-1591b3cc11172f3f",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-37d9700bb971f0bf",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-18197a664aa773e6",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-37d9700bb971f0bf",
+      "relatedSpdxElement": "SPDXRef-Package-9b9be4071204fc4e",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-27e857c1897e7654",
-      "relatedSpdxElement": "SPDXRef-Package-18197a664aa773e6",
+      "spdxElementId": "SPDXRef-Package-37d9700bb971f0bf",
+      "relatedSpdxElement": "SPDXRef-Package-becb320b983f5324",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-27e857c1897e7654",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-881c33e247447499",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-27e857c1897e7654",
-      "relatedSpdxElement": "SPDXRef-Package-dcc77f5b6632c356",
+      "spdxElementId": "SPDXRef-Package-881c33e247447499",
+      "relatedSpdxElement": "SPDXRef-Package-bbbe46eeb2b228f8",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-618313821f913b33",
-      "relatedSpdxElement": "SPDXRef-Package-d1338d4cb31788ff",
+      "spdxElementId": "SPDXRef-Package-9178a20021ce0df2",
+      "relatedSpdxElement": "SPDXRef-Package-881c33e247447499",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8a598c544b92cbdd",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-9b9be4071204fc4e",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8a598c544b92cbdd",
-      "relatedSpdxElement": "SPDXRef-Package-ce5e7063ebe76b1f",
+      "spdxElementId": "SPDXRef-Package-a2ab371972770749",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8a598c544b92cbdd",
-      "relatedSpdxElement": "SPDXRef-Package-dcc77f5b6632c356",
+      "spdxElementId": "SPDXRef-Package-a2ab371972770749",
+      "relatedSpdxElement": "SPDXRef-Package-becb320b983f5324",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8a598c544b92cbdd",
-      "relatedSpdxElement": "SPDXRef-Package-edddce0804068457",
+      "spdxElementId": "SPDXRef-Package-bbbe46eeb2b228f8",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8f841b5bb77fe029",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-becb320b983f5324",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8f841b5bb77fe029",
-      "relatedSpdxElement": "SPDXRef-Package-ccad7f83da2c74ce",
+      "spdxElementId": "SPDXRef-Package-bf7dd398bbfa2af8",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8f841b5bb77fe029",
-      "relatedSpdxElement": "SPDXRef-Package-dcc77f5b6632c356",
+      "spdxElementId": "SPDXRef-Package-bf7dd398bbfa2af8",
+      "relatedSpdxElement": "SPDXRef-Package-9b9be4071204fc4e",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-8f841b5bb77fe029",
-      "relatedSpdxElement": "SPDXRef-Package-edddce0804068457",
+      "spdxElementId": "SPDXRef-Package-cb0dd399668a164e",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-ccad7f83da2c74ce",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-cb0dd399668a164e",
+      "relatedSpdxElement": "SPDXRef-Package-f6ee1c6aea9a748e",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-d102c7757ea07faf",
-      "relatedSpdxElement": "SPDXRef-Package-18197a664aa773e6",
+      "spdxElementId": "SPDXRef-Package-d363034272778bc6",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-d102c7757ea07faf",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-d363034272778bc6",
+      "relatedSpdxElement": "SPDXRef-Package-a2ab371972770749",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-d1338d4cb31788ff",
-      "relatedSpdxElement": "SPDXRef-Package-1591b3cc11172f3f",
+      "spdxElementId": "SPDXRef-Package-d363034272778bc6",
+      "relatedSpdxElement": "SPDXRef-Package-becb320b983f5324",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-d1338d4cb31788ff",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-d363034272778bc6",
+      "relatedSpdxElement": "SPDXRef-Package-fe54495c9857fd79",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-dcc77f5b6632c356",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-f6ee1c6aea9a748e",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-edddce0804068457",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-f6ee1c6aea9a748e",
+      "relatedSpdxElement": "SPDXRef-Package-a2ab371972770749",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-edddce0804068457",
-      "relatedSpdxElement": "SPDXRef-Package-dcc77f5b6632c356",
+      "spdxElementId": "SPDXRef-Package-f6ee1c6aea9a748e",
+      "relatedSpdxElement": "SPDXRef-Package-becb320b983f5324",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-eec18cd31d96a405",
-      "relatedSpdxElement": "SPDXRef-Package-4e5da63cef00d76e",
+      "spdxElementId": "SPDXRef-Package-f6ee1c6aea9a748e",
+      "relatedSpdxElement": "SPDXRef-Package-d99c1b1de7ba2632",
       "relationshipType": "DEPENDS_ON"
     },
     {
-      "spdxElementId": "SPDXRef-Package-eec18cd31d96a405",
-      "relatedSpdxElement": "SPDXRef-Package-8a598c544b92cbdd",
+      "spdxElementId": "SPDXRef-Package-fe54495c9857fd79",
+      "relatedSpdxElement": "SPDXRef-Package-5f7678089a301d2a",
       "relationshipType": "DEPENDS_ON"
     }
   ]
