@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"runtime"
 	"testing"
 	"time"
 
@@ -37,4 +38,16 @@ func mustReadEvents(t *testing.T, w watch.Interface, n int) []watch.Event {
 	}, time.Second, 5*time.Millisecond, "expected %d events", n)
 
 	return events
+}
+
+// allGoroutineStacks returns the stack trace of every goroutine, growing the buffer until the dump fits.
+func allGoroutineStacks() string {
+	buf := make([]byte, 1<<20)
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			return string(buf[:n])
+		}
+		buf = make([]byte, 2*len(buf))
+	}
 }

@@ -7,7 +7,9 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/stephenafamo/bob"
 	"github.com/stephenafamo/bob/dialect/psql"
+	"github.com/stephenafamo/bob/dialect/psql/dialect"
 	"github.com/stephenafamo/bob/dialect/psql/dm"
 	"github.com/stephenafamo/bob/dialect/psql/im"
 	"github.com/stephenafamo/bob/dialect/psql/sm"
@@ -138,13 +140,35 @@ func (r *GenericObjectRepository) Get(ctx context.Context, db Querier, name, nam
 }
 
 func (r *GenericObjectRepository) List(ctx context.Context, db Querier, namespace string, opts storage.ListOptions) ([]runtime.Object, string, error) {
-	qb := psql.Select(
+	return list(ctx, db, r.selectObjectsQuery(), namespace, opts, 0, r.newFunc)
+}
+
+func (r *GenericObjectRepository) ListChangedSince(
+	ctx context.Context,
+	db Querier,
+	namespace string,
+	minResourceVersion uint64,
+	predicate storage.SelectionPredicate,
+) ([]runtime.Object, error) {
+	opts := storage.ListOptions{Predicate: predicate}
+
+	// The result is not paginated, so there is no continue token to return.
+	objects, _, err := list(ctx, db, r.selectObjectsQuery(), namespace, opts, minResourceVersion, r.newFunc)
+	if err != nil {
+		return nil, err
+	}
+
+	return objects, nil
+}
+
+// selectObjectsQuery returns the query that selects the id and the object of each row, ordered by id.
+// The list function adds the filters and the pagination to it.
+func (r *GenericObjectRepository) selectObjectsQuery() bob.BaseQuery[*dialect.SelectQuery] {
+	return psql.Select(
 		sm.From(psql.Quote(r.table)),
 		sm.Columns("id", "object"),
 		sm.OrderBy(psql.Quote("id")),
 	)
-
-	return list(ctx, db, qb, namespace, opts, r.newFunc)
 }
 
 func (r *GenericObjectRepository) Update(ctx context.Context, tx pgx.Tx, name, namespace string, obj runtime.Object) error {
