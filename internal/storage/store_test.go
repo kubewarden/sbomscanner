@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats-server/v2/test"
@@ -1036,6 +1038,80 @@ func (suite *storeTestSuite) TestGetListResourceVersionCoversConcurrentUpdate() 
 	suite.Equal("3", replayedMeta.GetResourceVersion(), "expected the watch to replay the updated object")
 }
 
+// A write takes its version before the list takes its version, and commits after the list read the objects.
+// The write must reach the client either in the list or in a watch from the list version.
+func (suite *storeTestSuite) TestGetListWaitsForWritesThatHoldAVersion() {
+	ctx := suite.T().Context()
+	key := suite.keyFor("test1", "default")
+	obj := suite.test.newObj("test1", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(ctx, key, obj, suite.test.newFunc(), 0))
+
+	// Run the list while the update holds its version and has not committed yet.
+	// The update commits after the list returned, or while the list waits for the update.
+	listOpts := k8sstorage.ListOptions{
+		Predicate: suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+	}
+	listObj := suite.test.newListFunc()
+	listDone := make(chan error, 1)
+	suite.store.repository = &updateHookRepository{
+		Repository: suite.store.repository,
+		beforeUpdate: func() {
+			go func() {
+				listDone <- suite.store.GetList(ctx, suite.defaultNamespaceKey(), listOpts, listObj)
+			}()
+			suite.Require().Eventually(func() bool {
+				if len(listDone) > 0 {
+					return true
+				}
+				var listWaits bool
+				err := suite.db.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE wait_event_type = 'Lock')").Scan(&listWaits)
+				suite.NoError(err)
+				return listWaits
+			}, 5*time.Second, 10*time.Millisecond)
+		},
+	}
+
+	updatedObj := suite.test.newFunc()
+	tryUpdate := func(input runtime.Object, _ k8sstorage.ResponseMeta) (runtime.Object, *uint64, error) {
+		return input, new(uint64), nil
+	}
+	suite.Require().NoError(suite.store.GuaranteedUpdate(ctx, key, updatedObj, false, &k8sstorage.Preconditions{}, tryUpdate, nil))
+	suite.Require().NoError(<-listDone)
+
+	updatedMeta, ok := updatedObj.(metav1.Object)
+	suite.Require().True(ok)
+	listMeta, ok := listObj.(metav1.ListInterface)
+	suite.Require().True(ok)
+	items := suite.listItems(listObj)
+	suite.Require().Len(items, 1)
+	listedMeta, ok := items[0].(metav1.Object)
+	suite.Require().True(ok)
+	if listedMeta.GetResourceVersion() == updatedMeta.GetResourceVersion() {
+		return
+	}
+
+	// The list does not hold the update, so a watch from the list version must replay it.
+	// The NATS watcher does not run, so the event can come only from the replay.
+	watchOpts := k8sstorage.ListOptions{
+		ResourceVersion: listMeta.GetResourceVersion(),
+		Predicate:       suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+	}
+	w, err := suite.store.Watch(ctx, suite.defaultNamespaceKey(), watchOpts)
+	suite.Require().NoError(err)
+	defer w.Stop()
+
+	select {
+	case evt := <-w.ResultChan():
+		replayedMeta, ok := evt.Object.(metav1.Object)
+		suite.Require().True(ok)
+		suite.Equal(updatedMeta.GetResourceVersion(), replayedMeta.GetResourceVersion(), "expected the watch to replay the update")
+	case <-time.After(time.Second):
+		suite.Failf("the update is lost",
+			"the update at version %s is neither in the list at version %s nor replayed by a watch from the list version",
+			updatedMeta.GetResourceVersion(), listMeta.GetResourceVersion())
+	}
+}
+
 func (suite *storeTestSuite) TestGuaranteedUpdate() {
 	// seedObj is built lazily via a factory,
 	// so each subtest gets a fresh object built from the per-case newObj.
@@ -1342,4 +1418,22 @@ func (r *listHookRepository) List(ctx context.Context, db repository.Querier, na
 	}
 
 	return items, continueToken, err
+}
+
+// updateHookRepository runs beforeUpdate one time,
+// after the store took the version of the update and before the row changes.
+// A test uses it to read from the storage while a write is in progress.
+type updateHookRepository struct {
+	repository.Repository
+
+	beforeUpdate func()
+}
+
+func (r *updateHookRepository) Update(ctx context.Context, tx pgx.Tx, name, namespace string, obj runtime.Object) error {
+	if r.beforeUpdate != nil {
+		beforeUpdate := r.beforeUpdate
+		r.beforeUpdate = nil
+		beforeUpdate()
+	}
+	return r.Repository.Update(ctx, tx, name, namespace, obj)
 }
