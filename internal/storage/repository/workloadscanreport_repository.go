@@ -84,19 +84,47 @@ func (r *WorkloadScanReportRepository) List(ctx context.Context, db Querier, nam
 		return nil, "", err
 	}
 
-	reports := make([]*storagev1alpha1.WorkloadScanReport, 0, len(objects))
-	for _, obj := range objects {
-		report, ok := obj.(*storagev1alpha1.WorkloadScanReport)
-		if !ok {
-			return nil, "", fmt.Errorf("expected WorkloadScanReport, got %T", obj)
-		}
-		reports = append(reports, report)
-	}
-	if err := r.populateContainerResults(ctx, db, reports...); err != nil {
+	if err := r.populateContainerResultsOfObjects(ctx, db, objects); err != nil {
 		return nil, "", err
 	}
 
 	return objects, continueToken, nil
+}
+
+// ListChangedSince retrieves the WorkloadScanReports whose resource version is at least minResourceVersion,
+// and populates container results for each.
+func (r *WorkloadScanReportRepository) ListChangedSince(
+	ctx context.Context,
+	db Querier,
+	namespace string,
+	minResourceVersion uint64,
+	predicate storage.SelectionPredicate,
+) ([]runtime.Object, error) {
+	objects, err := r.GenericObjectRepository.ListChangedSince(ctx, db, namespace, minResourceVersion, predicate)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := r.populateContainerResultsOfObjects(ctx, db, objects); err != nil {
+		return nil, err
+	}
+
+	return objects, nil
+}
+
+// populateContainerResultsOfObjects populates the container results of the given objects in place.
+// Each object must be a WorkloadScanReport.
+func (r *WorkloadScanReportRepository) populateContainerResultsOfObjects(ctx context.Context, db Querier, objects []runtime.Object) error {
+	reports := make([]*storagev1alpha1.WorkloadScanReport, 0, len(objects))
+	for _, obj := range objects {
+		report, ok := obj.(*storagev1alpha1.WorkloadScanReport)
+		if !ok {
+			return fmt.Errorf("expected WorkloadScanReport, got %T", obj)
+		}
+		reports = append(reports, report)
+	}
+
+	return r.populateContainerResults(ctx, db, reports...)
 }
 
 // FindByImageRef finds all WorkloadScanReports that have a container referencing the given image.

@@ -69,6 +69,7 @@ func NewImageStore(
 		newFunc:     newFunc,
 		newListFunc: newListFunc,
 		logger:      logger.With("store", imageResourceSingularName),
+		resource:    imageResourcePluralName,
 	}
 
 	natsWatcher := newNatsWatcher(nc, imageResourcePluralName, watchBroadcaster, store, instrumentation, logger)

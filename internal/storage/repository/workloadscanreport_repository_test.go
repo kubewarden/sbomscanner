@@ -573,6 +573,75 @@ func (suite *workloadScanReportRepositoryTestSuite) TestList() {
 	suite.Empty(continueToken)
 }
 
+func (suite *workloadScanReportRepositoryTestSuite) TestListChangedSince() {
+	ctx := context.Background()
+
+	report1 := testWorkloadScanReportFactory("changed-since-test1", "default", []storagev1alpha1.ContainerRef{})
+	report1.ResourceVersion = "1"
+
+	report2 := testWorkloadScanReportFactory("changed-since-test2", "default", []storagev1alpha1.ContainerRef{
+		{
+			Name: "nginx",
+			ImageRef: storagev1alpha1.ImageRef{
+				Registry:   "docker-registry",
+				Namespace:  "default",
+				Repository: "library/nginx",
+				Tag:        "latest",
+			},
+		},
+	})
+	report2.ResourceVersion = "2"
+
+	for _, report := range []*storagev1alpha1.WorkloadScanReport{report1, report2} {
+		err := suite.runInTx(ctx, func(tx pgx.Tx) error {
+			return suite.repo.Create(ctx, tx, report)
+		})
+		suite.Require().NoError(err)
+	}
+
+	err := suite.runInTx(ctx, func(tx pgx.Tx) error {
+		return suite.imageRepo.Create(ctx, tx, &storagev1alpha1.Image{
+			Name:       "nginx-image",
+			Namespace:  "default",
+			Registry:   "docker-registry",
+			Repository: "library/nginx",
+			Tag:        "latest",
+			Platform:   "linux/amd64",
+			Digest:     "sha256:nginx",
+		})
+	})
+	suite.Require().NoError(err)
+
+	err = suite.runInTx(ctx, func(tx pgx.Tx) error {
+		return suite.vulnReportRepo.Create(ctx, tx, &storagev1alpha1.VulnerabilityReport{
+			Name:      "nginx-vuln",
+			Namespace: "default",
+			ImageMetadata: storagev1alpha1.ImageMetadata{
+				Registry:   "docker-registry",
+				Repository: "library/nginx",
+				Tag:        "latest",
+				Platform:   "linux/amd64",
+				Digest:     "sha256:nginx",
+			},
+			Report: storagev1alpha1.Report{},
+		})
+	})
+	suite.Require().NoError(err)
+
+	items, err := suite.repo.ListChangedSince(ctx, suite.db, "default", 2, storage.SelectionPredicate{})
+	suite.Require().NoError(err)
+	suite.Require().Len(items, 1)
+
+	report := items[0].(*storagev1alpha1.WorkloadScanReport)
+	suite.Equal("changed-since-test2", report.Name)
+
+	// Verify container results were populated
+	suite.Require().Len(report.Status.ContainerStatuses, 1)
+	suite.Equal(storagev1alpha1.ScanStatusScanComplete, report.Status.ContainerStatuses[0].ScanStatus)
+	suite.Require().Len(report.Containers, 1)
+	suite.Len(report.Containers[0].VulnerabilityReports, 1)
+}
+
 func (suite *workloadScanReportRepositoryTestSuite) TestListBatchesSharedImageLookups() {
 	ctx := context.Background()
 	ref := storagev1alpha1.ImageRef{

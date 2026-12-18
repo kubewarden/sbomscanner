@@ -34,6 +34,7 @@ type store struct {
 	newFunc       func() runtime.Object
 	newListFunc   func() runtime.Object
 	logger        *slog.Logger
+	resource      string
 	clusterScoped bool
 }
 
@@ -43,7 +44,7 @@ func (s *store) Versioner() storage.Versioner {
 }
 
 // nextResourceVersion gets the next resource version from the database sequence.
-func (s *store) nextResourceVersion(ctx context.Context) (uint64, error) {
+func (s *store) nextResourceVersion(ctx context.Context, q repository.Querier) (uint64, error) {
 	query, args, err := psql.Select(
 		// This is fine since resourceVersionSequenceName is a constant controlled by us
 		sm.Columns(psql.Raw(fmt.Sprintf("nextval('%s')", resourceVersionSequenceName))),
@@ -53,8 +54,45 @@ func (s *store) nextResourceVersion(ctx context.Context) (uint64, error) {
 	}
 
 	var rv uint64
-	if err := s.db.QueryRow(ctx, query, args...).Scan(&rv); err != nil {
+	if err := q.QueryRow(ctx, query, args...).Scan(&rv); err != nil {
 		return 0, fmt.Errorf("failed to get next resource version: %w", err)
+	}
+	return rv, nil
+}
+
+// lockResourceVersionShared holds the version lock of the resource in shared mode until the transaction ends.
+// A write takes it before its version, so a list cannot take its version until the write commits.
+func (s *store) lockResourceVersionShared(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(hashtext($1))", s.resource); err != nil {
+		return fmt.Errorf("failed to take the shared resource version lock: %w", err)
+	}
+	return nil
+}
+
+// listResourceVersion takes the version of a list under the exclusive version lock of the resource,
+// so every write with a lower version has committed.
+func (s *store) listResourceVersion(ctx context.Context) (uint64, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			s.logger.ErrorContext(ctx, "failed to rollback transaction", "error", err)
+		}
+	}()
+
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", s.resource); err != nil {
+		return 0, fmt.Errorf("failed to take the exclusive resource version lock: %w", err)
+	}
+
+	rv, err := s.nextResourceVersion(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 	return rv, nil
 }
@@ -73,7 +111,7 @@ func (s *store) GetCurrentResourceVersion(ctx context.Context) (uint64, error) {
 	// If nextval() has never been called, initialize the sequence
 	// to get a valid resource version (1)
 	if !isCalled {
-		return s.nextResourceVersion(ctx)
+		return s.nextResourceVersion(ctx, s.db)
 	}
 
 	return rv, nil
@@ -85,15 +123,6 @@ func (s *store) GetCurrentResourceVersion(ctx context.Context) (uint64, error) {
 func (s *store) Create(ctx context.Context, key string, obj, out runtime.Object, _ uint64) error {
 	s.logger.DebugContext(ctx, "Creating object", "key", key, "object", obj)
 
-	rv, err := s.nextResourceVersion(ctx)
-	if err != nil {
-		return storage.NewInternalError(err)
-	}
-
-	if err := s.Versioner().UpdateObject(obj, rv); err != nil {
-		return storage.NewInternalError(err)
-	}
-
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return storage.NewInternalError(fmt.Errorf("failed to begin transaction: %w", err))
@@ -103,6 +132,19 @@ func (s *store) Create(ctx context.Context, key string, obj, out runtime.Object,
 			s.logger.ErrorContext(ctx, "failed to rollback transaction", "error", err)
 		}
 	}()
+
+	if err := s.lockResourceVersionShared(ctx, tx); err != nil {
+		return storage.NewInternalError(err)
+	}
+
+	rv, err := s.nextResourceVersion(ctx, tx)
+	if err != nil {
+		return storage.NewInternalError(err)
+	}
+
+	if err := s.Versioner().UpdateObject(obj, rv); err != nil {
+		return storage.NewInternalError(err)
+	}
 
 	if err := s.repository.Create(ctx, tx, obj); err != nil {
 		if errors.Is(err, repository.ErrAlreadyExists) {
@@ -228,29 +270,28 @@ func (s *store) Watch(ctx context.Context, key string, opts storage.ListOptions)
 		return s.broadcaster.WatchWithPrefix([]watch.Event{{Type: watch.Added, Object: obj}})
 	}
 
-	listObj := s.newListFunc()
-	if err := s.GetList(ctx, key, opts, listObj); err != nil {
-		return nil, err
-	}
-
-	itemsValue, err := getItems(listObj)
+	requestedResourceVersion, err := s.Versioner().ParseResourceVersion(opts.ResourceVersion)
 	if err != nil {
-		return nil, err
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("invalid resource version: %v", err))
 	}
 
-	var events []watch.Event
-	for i := range itemsValue.Len() {
-		// Cast the item address to a runtime.Object
-		item, ok := reflect.TypeAssert[runtime.Object](itemsValue.Index(i).Addr())
-		if !ok {
-			return nil, storage.NewInternalError(
-				fmt.Errorf("unexpected item type: %T", itemsValue.Index(i).Addr().Interface()),
-			)
-		}
+	// Replay the objects that changed since the requested version.
+	// A client that asks for initial events gets all objects.
+	minResourceVersion := requestedResourceVersion
+	if opts.SendInitialEvents != nil && *opts.SendInitialEvents {
+		minResourceVersion = 0
+	}
 
+	objects, err := s.repository.ListChangedSince(ctx, s.db, s.extractKeyNamespace(key), minResourceVersion, opts.Predicate)
+	if err != nil {
+		return nil, storage.NewInternalError(err)
+	}
+
+	events := make([]watch.Event, 0, len(objects))
+	for _, obj := range objects {
 		events = append(events, watch.Event{
 			Type:   watch.Added,
-			Object: item,
+			Object: obj,
 		})
 	}
 
@@ -374,8 +415,19 @@ func (s *store) Get(ctx context.Context, key string, opts storage.GetOptions, ob
 
 // GetList unmarshalls objects found at key into a *List api object (an object
 // that satisfies runtime.IsList definition).
-// The returned contents may be delayed, but it is guaranteed that they will
-// match 'opts.ResourceVersion' according 'opts.ResourceVersionMatch'.
+//
+// The list always holds the current state, and it always gets a new resource version.
+// A requested resource version is a lower bound for the version of the list, not a filter on the items.
+// If the requested resource version is higher than the version of the list,
+// GetList returns a "Too large resource version" error.
+// GetList takes the version of the list before it reads the objects,
+// after every write that already holds a version has committed.
+// For this reason every write with a lower version is in the list,
+// and an object in the list can still have a higher version than the list.
+//
+// The storage keeps no history.
+// For this reason 'opts.ResourceVersionMatch' has no effect,
+// and a request with the match 'Exact' also returns the current state.
 func (s *store) GetList(ctx context.Context, key string, opts storage.ListOptions, listObj runtime.Object) error {
 	s.logger.DebugContext(ctx, "Getting list",
 		"key", key,
@@ -386,10 +438,23 @@ func (s *store) GetList(ctx context.Context, key string, opts storage.ListOption
 		"continue", opts.Predicate.Continue,
 	)
 
-	// Parse the requested resource version to determine list semantics.
-	_, err := s.Versioner().ParseResourceVersion(opts.ResourceVersion)
+	// The parsed version is 0 for an empty resource version and for "0".
+	requestedResourceVersion, err := s.Versioner().ParseResourceVersion(opts.ResourceVersion)
 	if err != nil {
 		return apierrors.NewBadRequest(fmt.Sprintf("invalid resource version: %v", err))
+	}
+
+	// The list takes its version after every write that holds a version has committed, and before it reads.
+	// So a write with a lower version is in the read,
+	// and a watch from the list version replays a write with a higher version.
+	listResourceVersion, err := s.listResourceVersion(ctx)
+	if err != nil {
+		return storage.NewInternalError(err)
+	}
+
+	// The storage cannot serve a version that it did not issue yet.
+	if requestedResourceVersion > listResourceVersion {
+		return storage.NewTooLargeResourceVersionError(requestedResourceVersion, listResourceVersion, 0)
 	}
 
 	namespace := s.extractKeyNamespace(key)
@@ -407,20 +472,7 @@ func (s *store) GetList(ctx context.Context, key string, opts storage.ListOption
 		itemsValue.Set(reflect.Append(itemsValue, reflect.ValueOf(item).Elem()))
 	}
 
-	// Determine the list's resource version.
-	// For RV "" or "0", we generate a new RV to mark this point in time.
-	// This ensures any subsequent watch from this RV won't miss events.
-	var listRV uint64
-	if opts.ResourceVersion == "" || opts.ResourceVersion == "0" {
-		listRV, err = s.nextResourceVersion(ctx)
-		if err != nil {
-			return storage.NewInternalError(err)
-		}
-	} else {
-		listRV, _ = strconv.ParseUint(opts.ResourceVersion, 10, 64)
-	}
-
-	if err := s.Versioner().UpdateList(listObj, listRV, continueToken, nil); err != nil {
+	if err := s.Versioner().UpdateList(listObj, listResourceVersion, continueToken, nil); err != nil {
 		return storage.NewInternalError(err)
 	}
 
@@ -520,7 +572,11 @@ func (s *store) GuaranteedUpdate(
 			return err
 		}
 
-		rv, err := s.nextResourceVersion(ctx)
+		if err := s.lockResourceVersionShared(ctx, tx); err != nil {
+			return storage.NewInternalError(err)
+		}
+
+		rv, err := s.nextResourceVersion(ctx, tx)
 		if err != nil {
 			return storage.NewInternalError(err)
 		}
