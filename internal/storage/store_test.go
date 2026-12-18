@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -460,6 +461,66 @@ func (suite *storeTestSuite) TestWatchSpecificResourceVersionSkipsOlderObjects()
 	addedMeta, ok := events[0].Object.(metav1.Object)
 	suite.Require().True(ok)
 	suite.Equal("2", addedMeta.GetResourceVersion(), "expected resource version 2 for the added event")
+	suite.Equal(watch.Modified, events[1].Type)
+	suite.Equal(updatedObj, events[1].Object)
+}
+
+func (suite *storeTestSuite) TestWatchSpecificResourceVersionCoversConcurrentUpdate() {
+	key := suite.keyFor("test1", "default")
+	obj := suite.test.newObj("test1", "default", nil, nil)
+	suite.Require().NoError(suite.store.Create(suite.T().Context(), key, obj, suite.test.newFunc(), 0))
+
+	// The sentinel tells the hook when the NATS watcher has broadcast the update locally.
+	sentinel, err := suite.broadcaster.Watch()
+	suite.Require().NoError(err)
+	defer sentinel.Stop()
+
+	// Update the object after the replay query returned, and before the watch registers.
+	updatedObj := suite.test.newFunc()
+	suite.store.repository = &listHookRepository{
+		Repository: suite.store.repository,
+		afterListChangedSince: func() {
+			tryUpdate := func(input runtime.Object, _ k8sstorage.ResponseMeta) (runtime.Object, *uint64, error) {
+				return input, new(uint64), nil
+			}
+			err := suite.store.GuaranteedUpdate(
+				suite.T().Context(),
+				key,
+				updatedObj,
+				false,
+				&k8sstorage.Preconditions{},
+				tryUpdate,
+				nil,
+			)
+			suite.Require().NoError(err)
+
+			// A goroutine inside broadcastLocal can only wait on the registration lock, which proves the broadcast is held back.
+			// The sentinel fires only when the broadcast got through; a timeout would also pass when the watcher is just slow.
+			suite.Require().Eventually(func() bool {
+				select {
+				case <-sentinel.ResultChan():
+					return true
+				default:
+					return strings.Contains(allGoroutineStacks(), "(*natsBroadcaster).broadcastLocal")
+				}
+			}, 5*time.Second, 5*time.Millisecond)
+		},
+	}
+
+	suite.Require().NoError(suite.watcher.Setup(suite.T().Context()))
+	go suite.watcher.Start(suite.T().Context())
+
+	opts := k8sstorage.ListOptions{
+		ResourceVersion: "1",
+		Predicate:       suite.test.predicateFunc(labels.Everything(), fields.Everything()),
+	}
+	w, err := suite.store.Watch(suite.T().Context(), suite.defaultNamespaceKey(), opts)
+	suite.Require().NoError(err)
+
+	// The replay holds the object before the update, so the update must arrive live.
+	events := mustReadEvents(suite.T(), w, 2)
+	suite.Equal(watch.Added, events[0].Type)
+	suite.Equal(obj, events[0].Object)
 	suite.Equal(watch.Modified, events[1].Type)
 	suite.Equal(updatedObj, events[1].Object)
 }
@@ -1401,12 +1462,13 @@ func mustParseFieldSelector(selector string) fields.Selector {
 	return fieldSelector
 }
 
-// listHookRepository runs afterList one time, after the first List read and before List returns.
+// listHookRepository runs each hook one time, after the matching read and before it returns.
 // A test uses it to write to the storage while a list is in progress.
 type listHookRepository struct {
 	repository.Repository
 
-	afterList func()
+	afterList             func()
+	afterListChangedSince func()
 }
 
 func (r *listHookRepository) List(ctx context.Context, db repository.Querier, namespace string, opts k8sstorage.ListOptions) ([]runtime.Object, string, error) {
@@ -1419,6 +1481,18 @@ func (r *listHookRepository) List(ctx context.Context, db repository.Querier, na
 	}
 
 	return items, continueToken, err
+}
+
+func (r *listHookRepository) ListChangedSince(ctx context.Context, db repository.Querier, namespace string, minResourceVersion uint64, predicate k8sstorage.SelectionPredicate) ([]runtime.Object, error) {
+	objects, err := r.Repository.ListChangedSince(ctx, db, namespace, minResourceVersion, predicate)
+
+	if r.afterListChangedSince != nil {
+		afterListChangedSince := r.afterListChangedSince
+		r.afterListChangedSince = nil
+		afterListChangedSince()
+	}
+
+	return objects, err
 }
 
 // updateHookRepository runs beforeUpdate one time,
