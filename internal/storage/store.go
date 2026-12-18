@@ -34,6 +34,7 @@ type store struct {
 	newFunc       func() runtime.Object
 	newListFunc   func() runtime.Object
 	logger        *slog.Logger
+	resource      string
 	clusterScoped bool
 }
 
@@ -43,7 +44,7 @@ func (s *store) Versioner() storage.Versioner {
 }
 
 // nextResourceVersion gets the next resource version from the database sequence.
-func (s *store) nextResourceVersion(ctx context.Context) (uint64, error) {
+func (s *store) nextResourceVersion(ctx context.Context, q repository.Querier) (uint64, error) {
 	query, args, err := psql.Select(
 		// This is fine since resourceVersionSequenceName is a constant controlled by us
 		sm.Columns(psql.Raw(fmt.Sprintf("nextval('%s')", resourceVersionSequenceName))),
@@ -53,8 +54,45 @@ func (s *store) nextResourceVersion(ctx context.Context) (uint64, error) {
 	}
 
 	var rv uint64
-	if err := s.db.QueryRow(ctx, query, args...).Scan(&rv); err != nil {
+	if err := q.QueryRow(ctx, query, args...).Scan(&rv); err != nil {
 		return 0, fmt.Errorf("failed to get next resource version: %w", err)
+	}
+	return rv, nil
+}
+
+// lockResourceVersionShared holds the version lock of the resource in shared mode until the transaction ends.
+// A write takes it before its version, so a list cannot take its version until the write commits.
+func (s *store) lockResourceVersionShared(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(hashtext($1))", s.resource); err != nil {
+		return fmt.Errorf("failed to take the shared resource version lock: %w", err)
+	}
+	return nil
+}
+
+// listResourceVersion takes the version of a list under the exclusive version lock of the resource,
+// so every write with a lower version has committed.
+func (s *store) listResourceVersion(ctx context.Context) (uint64, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			s.logger.ErrorContext(ctx, "failed to rollback transaction", "error", err)
+		}
+	}()
+
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", s.resource); err != nil {
+		return 0, fmt.Errorf("failed to take the exclusive resource version lock: %w", err)
+	}
+
+	rv, err := s.nextResourceVersion(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 	return rv, nil
 }
@@ -73,7 +111,7 @@ func (s *store) GetCurrentResourceVersion(ctx context.Context) (uint64, error) {
 	// If nextval() has never been called, initialize the sequence
 	// to get a valid resource version (1)
 	if !isCalled {
-		return s.nextResourceVersion(ctx)
+		return s.nextResourceVersion(ctx, s.db)
 	}
 
 	return rv, nil
@@ -85,15 +123,6 @@ func (s *store) GetCurrentResourceVersion(ctx context.Context) (uint64, error) {
 func (s *store) Create(ctx context.Context, key string, obj, out runtime.Object, _ uint64) error {
 	s.logger.DebugContext(ctx, "Creating object", "key", key, "object", obj)
 
-	rv, err := s.nextResourceVersion(ctx)
-	if err != nil {
-		return storage.NewInternalError(err)
-	}
-
-	if err := s.Versioner().UpdateObject(obj, rv); err != nil {
-		return storage.NewInternalError(err)
-	}
-
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return storage.NewInternalError(fmt.Errorf("failed to begin transaction: %w", err))
@@ -103,6 +132,19 @@ func (s *store) Create(ctx context.Context, key string, obj, out runtime.Object,
 			s.logger.ErrorContext(ctx, "failed to rollback transaction", "error", err)
 		}
 	}()
+
+	if err := s.lockResourceVersionShared(ctx, tx); err != nil {
+		return storage.NewInternalError(err)
+	}
+
+	rv, err := s.nextResourceVersion(ctx, tx)
+	if err != nil {
+		return storage.NewInternalError(err)
+	}
+
+	if err := s.Versioner().UpdateObject(obj, rv); err != nil {
+		return storage.NewInternalError(err)
+	}
 
 	if err := s.repository.Create(ctx, tx, obj); err != nil {
 		if errors.Is(err, repository.ErrAlreadyExists) {
@@ -378,8 +420,10 @@ func (s *store) Get(ctx context.Context, key string, opts storage.GetOptions, ob
 // A requested resource version is a lower bound for the version of the list, not a filter on the items.
 // If the requested resource version is higher than the version of the list,
 // GetList returns a "Too large resource version" error.
-// GetList takes the version of the list before it reads the objects.
-// For this reason an object in the list can have a higher version than the list.
+// GetList takes the version of the list before it reads the objects,
+// after every write that already holds a version has committed.
+// For this reason every write with a lower version is in the list,
+// and an object in the list can still have a higher version than the list.
 //
 // The storage keeps no history.
 // For this reason 'opts.ResourceVersionMatch' has no effect,
@@ -400,11 +444,10 @@ func (s *store) GetList(ctx context.Context, key string, opts storage.ListOption
 		return apierrors.NewBadRequest(fmt.Sprintf("invalid resource version: %v", err))
 	}
 
-	// The list takes its version before it reads the objects.
-	// A write that takes its version after this point gets a higher version,
-	// so a watch that starts from the list version replays it,
-	// also when the read does not hold it.
-	listResourceVersion, err := s.nextResourceVersion(ctx)
+	// The list takes its version after every write that holds a version has committed, and before it reads.
+	// So a write with a lower version is in the read,
+	// and a watch from the list version replays a write with a higher version.
+	listResourceVersion, err := s.listResourceVersion(ctx)
 	if err != nil {
 		return storage.NewInternalError(err)
 	}
@@ -529,7 +572,11 @@ func (s *store) GuaranteedUpdate(
 			return err
 		}
 
-		rv, err := s.nextResourceVersion(ctx)
+		if err := s.lockResourceVersionShared(ctx, tx); err != nil {
+			return storage.NewInternalError(err)
+		}
+
+		rv, err := s.nextResourceVersion(ctx, tx)
 		if err != nil {
 			return storage.NewInternalError(err)
 		}

@@ -141,6 +141,7 @@ func (suite *storeTestSuite) SetupTest() {
 		newFunc:       suite.test.newFunc,
 		newListFunc:   suite.test.newListFunc,
 		logger:        slog.Default(),
+		resource:      suite.test.resource,
 		clusterScoped: suite.test.clusterScoped,
 	}
 	natsWatcher := newNatsWatcher(suite.nc, suite.test.resource, watchBroadcaster, store, noopInstrumentation(suite.T()), slog.Default())

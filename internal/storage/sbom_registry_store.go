@@ -62,6 +62,7 @@ func NewSBOMStore(
 		newFunc:     newFunc,
 		newListFunc: newListFunc,
 		logger:      logger.With("store", sbomResourceSingularName),
+		resource:    sbomResourcePluralName,
 	}
 
 	natsWatcher := newNatsWatcher(nc, sbomResourcePluralName, watchBroadcaster, store, instrumentation, logger)
