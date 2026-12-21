@@ -64,6 +64,7 @@ func NewNodeSBOMStore(
 		newFunc:       newFunc,
 		newListFunc:   newListFunc,
 		logger:        logger.With("store", nodeSBOMResourceSingularName),
+		resource:      nodeSBOMResourcePluralName,
 		clusterScoped: true,
 	}
 

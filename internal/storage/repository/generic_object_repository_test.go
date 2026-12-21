@@ -254,6 +254,87 @@ func (suite *genericObjectRepositoryTestSuite) TestList() {
 	suite.Empty(continueToken)
 }
 
+func (suite *genericObjectRepositoryTestSuite) TestListChangedSince() {
+	ctx := context.Background()
+
+	sbom1 := testSBOMFactory("changed-since-test1", "default", "sha256:changed-since-test1")
+	sbom1.ResourceVersion = "1"
+
+	sbom2 := testSBOMFactory("changed-since-test2", "default", "sha256:changed-since-test2")
+	sbom2.ResourceVersion = "2"
+	sbom2.Labels = map[string]string{"env": "prod"}
+
+	sbom3 := testSBOMFactory("changed-since-test3", "other", "sha256:changed-since-test3")
+	sbom3.ResourceVersion = "3"
+
+	for _, sbom := range []*storagev1alpha1.SBOM{sbom1, sbom2, sbom3} {
+		err := suite.withTx(ctx, func(tx pgx.Tx) error {
+			return suite.repo.Create(ctx, tx, sbom)
+		})
+		suite.Require().NoError(err)
+	}
+
+	labelSelector, err := labels.Parse("env=prod")
+	suite.Require().NoError(err)
+
+	tests := []struct {
+		name               string
+		namespace          string
+		minResourceVersion uint64
+		predicate          storage.SelectionPredicate
+		expectedNames      []string
+	}{
+		{
+			name:               "namespace and minimum resource version",
+			namespace:          "default",
+			minResourceVersion: 2,
+			expectedNames:      []string{"changed-since-test2"},
+		},
+		{
+			name:               "all namespaces and minimum resource version",
+			minResourceVersion: 2,
+			expectedNames:      []string{"changed-since-test2", "changed-since-test3"},
+		},
+		{
+			name:               "label selector",
+			minResourceVersion: 2,
+			predicate:          storage.SelectionPredicate{Label: labelSelector},
+			expectedNames:      []string{"changed-since-test2"},
+		},
+		{
+			name:               "field selector",
+			minResourceVersion: 2,
+			predicate: storage.SelectionPredicate{
+				Field: fields.ParseSelectorOrDie("metadata.name=changed-since-test3"),
+			},
+			expectedNames: []string{"changed-since-test3"},
+		},
+		{
+			name:               "minimum resource version higher than all objects",
+			minResourceVersion: 4,
+			expectedNames:      []string{},
+		},
+		{
+			name:               "minimum resource version 0 selects all objects",
+			minResourceVersion: 0,
+			expectedNames:      []string{"changed-since-test1", "changed-since-test2", "changed-since-test3"},
+		},
+	}
+
+	for _, test := range tests {
+		suite.Run(test.name, func() {
+			items, err := suite.repo.ListChangedSince(ctx, suite.db, test.namespace, test.minResourceVersion, test.predicate)
+			suite.Require().NoError(err)
+
+			names := make([]string, 0, len(items))
+			for _, item := range items {
+				names = append(names, item.(metav1.Object).GetName())
+			}
+			suite.Equal(test.expectedNames, names)
+		})
+	}
+}
+
 func (suite *genericObjectRepositoryTestSuite) TestCount() {
 	ctx := context.Background()
 
