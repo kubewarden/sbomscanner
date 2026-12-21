@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/aquasecurity/trivy v0.77.0
-	github.com/aquasecurity/trivy-db v0.0.0-20261110091239-6748d2315661
+	github.com/aquasecurity/trivy-db v0.0.0-20261210083753-a5cad78003bd
 	github.com/avast/retry-go/v5 v5.1.1
 	github.com/docker/cli v29.10.2+incompatible
 	github.com/docker/go-units v0.5.0
