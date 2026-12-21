@@ -59,6 +59,7 @@ func NewWorkloadScanReportStore(
 		newFunc:     newFunc,
 		newListFunc: newListFunc,
 		logger:      logger.With("store", workloadScanReportResourceSingularName),
+		resource:    workloadScanReportResourcePluralName,
 	}
 
 	natsWatcher := newNatsWatcher(nc, workloadScanReportResourcePluralName, watchBroadcaster, store, instrumentation, logger)
