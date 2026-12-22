@@ -7,6 +7,17 @@ tests:
       - isKind:
           of: DaemonSet
 
+  - it: "should mount the host root recursively read-only without mount propagation"
+    asserts:
+      - contains:
+          path: "spec.template.spec.containers[0].volumeMounts"
+          content:
+            name: host-root
+            mountPath: /host
+            readOnly: true
+            recursiveReadOnly: Enabled
+            mountPropagation: None
+
   - it: "should not render the DaemonSet when controller.nodeScan.enabled is false"
     set:
       controller:

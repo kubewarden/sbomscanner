@@ -107,6 +107,7 @@ spec:
             - name: host-root
               mountPath: /host
               readOnly: true
+              recursiveReadOnly: Enabled
               mountPropagation: None
             - mountPath: /var/run/worker
               name: run-volume
