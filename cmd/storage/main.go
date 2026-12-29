@@ -156,9 +156,7 @@ func run() error {
 		return nil
 	}
 
-	nc, err := nats.Connect(natsURL,
-		natsOpts...,
-	)
+	nc, err := cmdutil.ConnectNATS(natsURL, natsOpts...)
 	if err != nil {
 		logger.Error("Unable to connect to NATS server", "error", err, "natsURL", natsURL)
 		return fmt.Errorf("connecting to NATS server: %w", err)

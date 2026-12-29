@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/watch"
@@ -46,6 +47,7 @@ type natsWatcher struct {
 	logger           *slog.Logger
 	store            *store
 	sub              *nats.Subscription
+	reconnected      chan nats.Status
 }
 
 func newNatsWatcher(nc *nats.Conn,
@@ -95,6 +97,7 @@ func (w *natsWatcher) Setup(ctx context.Context) error {
 	}
 
 	w.sub = sub
+	w.reconnected = w.nc.StatusChanged(nats.CONNECTED)
 	return nil
 }
 
@@ -103,7 +106,23 @@ func (w *natsWatcher) Setup(ctx context.Context) error {
 func (w *natsWatcher) Start(ctx context.Context) error {
 	w.logger.InfoContext(ctx, "Watch broadcaster started", "subject", w.subject)
 
-	<-ctx.Done()
+	defer w.nc.RemoveStatusListener(w.reconnected)
+watchLoop:
+	for {
+		select {
+		case <-ctx.Done():
+			break watchLoop
+		case _, ok := <-w.reconnected:
+			if !ok {
+				break watchLoop
+			}
+			// Core NATS cannot replay missed updates. Ask watch clients to relist.
+			expired := apierrors.NewResourceExpired("NATS reconnected, watch events may have been missed")
+			if err := w.watchBroadcaster.Action(watch.Error, &expired.ErrStatus); err != nil {
+				w.logger.ErrorContext(ctx, "Failed to expire watches after NATS reconnect", "error", err)
+			}
+		}
+	}
 
 	w.logger.InfoContext(ctx, "Shutting down watcher", "subject", w.subject)
 	w.watchBroadcaster.Shutdown()

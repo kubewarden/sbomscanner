@@ -154,9 +154,7 @@ func run(cfg config) error {
 		return errors.New("node name required in node mode")
 	}
 
-	nc, err := nats.Connect(cfg.NatsURL,
-		natsOpts...,
-	)
+	nc, err := cmdutil.ConnectNATS(cfg.NatsURL, natsOpts...)
 	if err != nil {
 		return fmt.Errorf("connecting to NATS server %q: %w", cfg.NatsURL, err)
 	}
