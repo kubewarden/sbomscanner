@@ -10,6 +10,7 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/watch"
 
@@ -77,13 +78,18 @@ func TestNATSReconnect(t *testing.T) {
 	checkDelivery("before")
 
 	broadcaster := watch.NewBroadcaster(1, watch.WaitIfChannelFull)
-	defer broadcaster.Shutdown()
 	events, err := broadcaster.Watch()
 	require.NoError(t, err)
 	defer events.Stop()
 	imageStore := &store{newFunc: func() runtime.Object { return &storagev1alpha1.Image{} }}
 	w := newNatsWatcher(nc, "images", broadcaster, imageStore, noopInstrumentation(t), logger)
 	require.NoError(t, w.Setup(ctx))
+	watcherDone := make(chan error, 1)
+	go func() { watcherDone <- w.Start(ctx) }()
+	defer func() {
+		cancel()
+		require.NoError(t, <-watcherDone)
+	}()
 
 	srv.Shutdown()
 	srv.WaitForShutdown()
@@ -95,6 +101,14 @@ func TestNATSReconnect(t *testing.T) {
 	start(addr.Port)
 	require.Eventually(t, nc.IsConnected, 5*time.Second, 10*time.Millisecond)
 	checkDelivery("after")
+	expired := mustReadEvents(t, events, 1)[0]
+	require.Equal(t, watch.Error, expired.Type)
+	require.True(t, apierrors.IsResourceExpired(apierrors.FromObject(expired.Object)))
+	events.Stop()
+
+	fresh, err := broadcaster.Watch()
+	require.NoError(t, err)
+	defer fresh.Stop()
 	require.NoError(t, nc.Publish(w.subject, []byte(`{"eventType":"DELETED","object":{"metadata":{"name":"image"}}}`)))
-	require.Equal(t, watch.Deleted, mustReadEvents(t, events, 1)[0].Type)
+	require.Equal(t, watch.Deleted, mustReadEvents(t, fresh, 1)[0].Type)
 }
