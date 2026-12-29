@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -623,6 +624,75 @@ var _ = Describe("WorkloadScan Controller", func() {
 				}, &report)).To(Succeed())
 
 				Expect(report.Spec.Containers).To(HaveLen(3))
+			})
+
+			It("should list the containers of all static pods in the WorkloadScanReport of their Node", func(ctx context.Context) {
+				newNodeReference := func(name string) metav1.OwnerReference {
+					return metav1.OwnerReference{
+						APIVersion: "v1",
+						Kind:       "Node",
+						Name:       name,
+						UID:        types.UID(uuid.New().String()),
+						Controller: new(true),
+					}
+				}
+				newStaticPod := func(nodeReference metav1.OwnerReference, name, image string) *corev1.Pod {
+					return &corev1.Pod{
+						Name:            name + "-" + nodeReference.Name,
+						Namespace:       namespace.Name,
+						OwnerReferences: []metav1.OwnerReference{nodeReference},
+						Spec: corev1.PodSpec{
+							Containers: []corev1.Container{
+								{Name: name, Image: image},
+							},
+						},
+					}
+				}
+				reportedContainers := func(nodeReference metav1.OwnerReference) []string {
+					var report storagev1alpha1.WorkloadScanReport
+					Expect(k8sClient.Get(ctx, types.NamespacedName{
+						Name:      computeWorkloadScanReportName("Node", nodeReference.UID),
+						Namespace: namespace.Name,
+					}, &report)).To(Succeed())
+					Expect(report.OwnerReferences).To(Equal([]metav1.OwnerReference{nodeReference}))
+
+					names := make([]string, len(report.Spec.Containers))
+					for index, container := range report.Spec.Containers {
+						names[index] = container.Name
+					}
+					return names
+				}
+
+				By("Creating the static pods of two Nodes")
+				nodeReferenceA := newNodeReference("node-a")
+				nodeReferenceB := newNodeReference("node-b")
+				apiServerPod := newStaticPod(nodeReferenceA, "kube-apiserver", "ghcr.io/test/kubernetes:v1")
+				Expect(k8sClient.Create(ctx, newStaticPod(nodeReferenceA, "etcd", "ghcr.io/test/etcd:v3"))).To(Succeed())
+				Expect(k8sClient.Create(ctx, apiServerPod)).To(Succeed())
+				Expect(k8sClient.Create(ctx, newStaticPod(nodeReferenceA, "kube-scheduler", "ghcr.io/test/kubernetes:v1"))).To(Succeed())
+				Expect(k8sClient.Create(ctx, newStaticPod(nodeReferenceB, "etcd", "ghcr.io/test/etcd:v3"))).To(Succeed())
+
+				By("Reconciling the namespace")
+				_, err := reconciler.Reconcile(ctx, reconcile.Request{
+					Namespace: namespace.Name,
+				})
+				Expect(err).NotTo(HaveOccurred())
+
+				By("Verifying each WorkloadScanReport lists the containers of all static pods of its Node")
+				Expect(reportedContainers(nodeReferenceA)).To(Equal([]string{"etcd", "kube-apiserver", "kube-scheduler"}))
+				Expect(reportedContainers(nodeReferenceB)).To(Equal([]string{"etcd"}))
+
+				By("Deleting one static pod")
+				Expect(k8sClient.Delete(ctx, apiServerPod)).To(Succeed())
+
+				By("Reconciling the namespace again")
+				_, err = reconciler.Reconcile(ctx, reconcile.Request{
+					Namespace: namespace.Name,
+				})
+				Expect(err).NotTo(HaveOccurred())
+
+				By("Verifying the WorkloadScanReport keeps the containers of the remaining static pods")
+				Expect(reportedContainers(nodeReferenceA)).To(Equal([]string{"etcd", "kube-scheduler"}))
 			})
 
 			It("should delete stale WorkloadScanReports when pods are removed", func(ctx context.Context) {
@@ -1539,6 +1609,75 @@ func TestResolveWorkloadOwner(t *testing.T) {
 			assert.Equal(t, test.expectedUID, ownerRef.UID)
 		})
 	}
+}
+
+func TestReconcileWorkloadScanReports_PodsWithSameOwner(t *testing.T) {
+	const namespace = "default"
+
+	newPod := func(name, image string) corev1.Pod {
+		return corev1.Pod{
+			Name:      name,
+			Namespace: namespace,
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "apps/v1",
+					Kind:       "DaemonSet",
+					Name:       "agent",
+					UID:        "ds-uid",
+					Controller: new(true),
+				},
+			},
+			Spec: corev1.PodSpec{
+				InitContainers: []corev1.Container{{Name: "init", Image: image}},
+				Containers:     []corev1.Container{{Name: "agent", Image: image}},
+			},
+		}
+	}
+	// The first two pods run the same image, written in two ways.
+	// Each of the other pods differs from them in one part of the image reference.
+	pods := []corev1.Pod{
+		newPod("agent-1", "test/agent:v1"),
+		newPod("agent-2", "docker.io/test/agent:v1"),
+		newPod("agent-3", "docker.io/test/agent:v2"),
+		newPod("agent-4", "docker.io/test/other:v1"),
+		newPod("agent-5", "ghcr.io/test/agent:v1"),
+	}
+
+	var expectedContainers []storagev1alpha1.ContainerRef
+	for _, name := range []string{"agent", "init"} {
+		for _, imageRef := range []storagev1alpha1.ImageRef{
+			{Registry: computeRegistryName("ghcr.io"), Namespace: namespace, Repository: "test/agent", Tag: "v1"},
+			{Registry: computeRegistryName("index.docker.io"), Namespace: namespace, Repository: "test/agent", Tag: "v1"},
+			{Registry: computeRegistryName("index.docker.io"), Namespace: namespace, Repository: "test/agent", Tag: "v2"},
+			{Registry: computeRegistryName("index.docker.io"), Namespace: namespace, Repository: "test/other", Tag: "v1"},
+		} {
+			expectedContainers = append(expectedContainers, storagev1alpha1.ContainerRef{Name: name, ImageRef: imageRef})
+		}
+	}
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, storagev1alpha1.AddToScheme(scheme))
+	reconciler := &WorkloadScanReconciler{
+		Client: fake.NewClientBuilder().WithScheme(scheme).Build(),
+	}
+	reconcileReport := func() storagev1alpha1.WorkloadScanReport {
+		require.NoError(t, reconciler.reconcileWorkloadScanReports(t.Context(), namespace, pods, &v1alpha1.WorkloadScanConfiguration{}))
+
+		var report storagev1alpha1.WorkloadScanReport
+		require.NoError(t, reconciler.Get(t.Context(), types.NamespacedName{
+			Name:      computeWorkloadScanReportName("DaemonSet", "ds-uid"),
+			Namespace: namespace,
+		}, &report))
+		return report
+	}
+
+	report := reconcileReport()
+	require.Equal(t, expectedContainers, report.Spec.Containers)
+
+	// The cache lists the pods in a random order. A different order must not update the report.
+	slices.Reverse(pods)
+	require.Equal(t, report, reconcileReport())
 }
 
 // rescanAnnotationRequest finds the first rescan-requested annotation and returns its parsed value.
