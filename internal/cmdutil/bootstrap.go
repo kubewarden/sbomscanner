@@ -129,3 +129,12 @@ func newRetrier(ctx context.Context, onRetry retry.OnRetryFunc) *retry.Retrier {
 		retry.OnRetry(onRetry),
 	)
 }
+
+// ConnectNATS opens a long-lived connection for a running component.
+func ConnectNATS(url string, opts ...nats.Option) (*nats.Conn, error) {
+	nc, err := nats.Connect(url, append(opts, nats.MaxReconnects(-1))...)
+	if err != nil {
+		return nil, fmt.Errorf("initial connection failed: %w", err)
+	}
+	return nc, nil
+}
