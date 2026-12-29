@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -62,8 +63,8 @@ func (r *WorkloadScanReconciler) reconcileWorkloadScanReports(ctx context.Contex
 	}
 
 	// Create or update reports for current workloads
-	for reportName, pod := range podsByReport {
-		if err := r.createOrPatchWorkloadScanReport(ctx, namespace, reportName, pod, config); err != nil {
+	for reportName, ownedPods := range podsByReport {
+		if err := r.createOrPatchWorkloadScanReport(ctx, namespace, reportName, ownedPods, config); err != nil {
 			return err
 		}
 	}
@@ -73,8 +74,10 @@ func (r *WorkloadScanReconciler) reconcileWorkloadScanReports(ctx context.Contex
 
 // buildPodsByReport builds a map of report names to pods.
 // Each unique workload owner gets one report.
-func (r *WorkloadScanReconciler) buildPodsByReport(ctx context.Context, pods []corev1.Pod) (map[string]*corev1.Pod, error) {
-	podsByReport := make(map[string]*corev1.Pod)
+// The map keeps all the pods of an owner, because they can have different containers.
+// For example, a Node owns all its static pods.
+func (r *WorkloadScanReconciler) buildPodsByReport(ctx context.Context, pods []corev1.Pod) (map[string][]*corev1.Pod, error) {
+	podsByReport := make(map[string][]*corev1.Pod)
 
 	for i := range pods {
 		pod := &pods[i]
@@ -84,21 +87,20 @@ func (r *WorkloadScanReconciler) buildPodsByReport(ctx context.Context, pods []c
 		}
 
 		reportName := computeWorkloadScanReportName(ownerReference.Kind, ownerReference.UID)
-		if _, exists := podsByReport[reportName]; !exists {
-			podsByReport[reportName] = pod
-		}
+		podsByReport[reportName] = append(podsByReport[reportName], pod)
 	}
 
 	return podsByReport, nil
 }
 
 // createOrPatchWorkloadScanReport creates or updates a single WorkloadScanReport.
-func (r *WorkloadScanReconciler) createOrPatchWorkloadScanReport(ctx context.Context, namespace, reportName string, pod *corev1.Pod, config *v1alpha1.WorkloadScanConfiguration) error {
+// The list of pods must not be empty, and all pods must have the same workload owner.
+func (r *WorkloadScanReconciler) createOrPatchWorkloadScanReport(ctx context.Context, namespace, reportName string, pods []*corev1.Pod, config *v1alpha1.WorkloadScanConfiguration) error {
 	logger := log.FromContext(ctx)
 
-	ownerReference, err := r.resolveWorkloadOwner(ctx, pod)
+	ownerReference, err := r.resolveWorkloadOwner(ctx, pods[0])
 	if err != nil {
-		return fmt.Errorf("failed to resolve workload owner for pod %s: %w", pod.Name, err)
+		return fmt.Errorf("failed to resolve workload owner for pod %s: %w", pods[0].Name, err)
 	}
 
 	report := &storagev1alpha1.WorkloadScanReport{
@@ -116,7 +118,7 @@ func (r *WorkloadScanReconciler) createOrPatchWorkloadScanReport(ctx context.Con
 		if config.Spec.ArtifactsNamespace != "" {
 			imageRefNamespace = config.Spec.ArtifactsNamespace
 		}
-		report.Spec.Containers = r.buildContainerRefs(ctx, imageRefNamespace, pod.Spec)
+		report.Spec.Containers = r.buildContainerRefs(ctx, imageRefNamespace, pods)
 
 		return nil
 	})
@@ -188,37 +190,37 @@ func computeWorkloadScanReportName(kind string, uid types.UID) string {
 	return fmt.Sprintf("%s-%s", strings.ToLower(kind), uid)
 }
 
-// buildContainerRefs builds ContainerRef entries with ImageRef from a PodSpec
-func (r *WorkloadScanReconciler) buildContainerRefs(ctx context.Context, namespace string, podSpec corev1.PodSpec) []storagev1alpha1.ContainerRef {
-	result := make([]storagev1alpha1.ContainerRef, 0, len(podSpec.InitContainers)+len(podSpec.Containers))
+// buildContainerRefs builds the ContainerRef entries for the containers of all the pods.
+// Containers with the same name and image, such as those of replicas, produce a single entry.
+// The cache lists the pods in a random order, so the entries are sorted.
+// Otherwise, a reconcile could update the report although nothing changed.
+func (r *WorkloadScanReconciler) buildContainerRefs(ctx context.Context, namespace string, pods []*corev1.Pod) []storagev1alpha1.ContainerRef {
+	result := make([]storagev1alpha1.ContainerRef, 0, len(pods))
 
-	for _, container := range podSpec.InitContainers {
-		reference, err := r.parseImageToImageRef(ctx, namespace, container.Image)
-		if err != nil {
-			continue
+	for _, pod := range pods {
+		for _, container := range slices.Concat(pod.Spec.InitContainers, pod.Spec.Containers) {
+			reference, err := r.parseImageToImageRef(ctx, namespace, container.Image)
+			if err != nil {
+				continue
+			}
+			result = append(result, storagev1alpha1.ContainerRef{
+				Name:     container.Name,
+				ImageRef: reference,
+			})
 		}
-		result = append(result, storagev1alpha1.ContainerRef{
-			Name:     container.Name,
-			ImageRef: reference,
-		})
-	}
-
-	for _, container := range podSpec.Containers {
-		reference, err := r.parseImageToImageRef(ctx, namespace, container.Image)
-		if err != nil {
-			continue
-		}
-		result = append(result, storagev1alpha1.ContainerRef{
-			Name:     container.Name,
-			ImageRef: reference,
-		})
 	}
 
 	slices.SortFunc(result, func(a, b storagev1alpha1.ContainerRef) int {
-		return strings.Compare(a.Name, b.Name)
+		// The namespace is the same for all entries.
+		return cmp.Or(
+			strings.Compare(a.Name, b.Name),
+			strings.Compare(a.ImageRef.Registry, b.ImageRef.Registry),
+			strings.Compare(a.ImageRef.Repository, b.ImageRef.Repository),
+			strings.Compare(a.ImageRef.Tag, b.ImageRef.Tag),
+		)
 	})
 
-	return result
+	return slices.Compact(result)
 }
 
 // parseImageToImageRef parses an image reference into an ImageRef
