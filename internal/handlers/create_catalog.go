@@ -19,8 +19,11 @@ import (
 
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	remotetransport "github.com/google/go-containerregistry/pkg/v1/remote/transport"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -208,6 +211,8 @@ func (h *CreateCatalogHandler) Handle(ctx context.Context, message messaging.Mes
 		return fmt.Errorf("cannot instantiate new tag evaluator: %w", err)
 	}
 
+	type imageRef struct{ repository, identifier string }
+	missing := sets.New[imageRef]()
 	var discoveredImages []storagev1alpha1.Image
 	for newImageName := range discoveredImageReferences {
 		ref, err := name.ParseReference(newImageName, nameOptions(registry)...)
@@ -228,6 +233,11 @@ func (h *CreateCatalogHandler) Handle(ctx context.Context, message messaging.Mes
 
 		images, err := h.refToImages(ctx, message, registryClient, ref, registry)
 		if err != nil {
+			if registryErr, ok := errors.AsType[*remotetransport.Error](err); ok && registryErr.StatusCode == http.StatusNotFound {
+				h.logger.WarnContext(ctx, "Skipping image missing from registry", "image", ref.Name(), "registry", registry.Name, "scanjob", scanJob.Name, "error", err)
+				missing.Insert(imageRef{ref.Context().RepositoryStr(), ref.Identifier()})
+				continue
+			}
 			return fmt.Errorf("cannot get images for %q: %w", ref.String(), err)
 		}
 
@@ -278,6 +288,14 @@ func (h *CreateCatalogHandler) Handle(ctx context.Context, message messaging.Mes
 	for _, image := range discoveredImages {
 		discoveredImageNames.Insert(image.Name)
 	}
+	// A workload may still run a missing image whose SBOM cannot be regenerated.
+	if registry.IsManagedByWorkloadScan() && len(missing) > 0 {
+		for _, image := range existingImageList.Items {
+			if missing.Has(imageRef{image.Repository, image.Tag}) {
+				existingImageNames.Delete(image.Name)
+			}
+		}
+	}
 	if len(scanJob.Spec.Repositories) == 0 {
 		if err = h.deleteObsoleteImages(ctx, existingImageNames, discoveredImageNames, registry.Namespace, message); err != nil {
 			return fmt.Errorf("cannot delete obsolete images in registry %s: %w", registry.Name, err)
@@ -306,6 +324,17 @@ func (h *CreateCatalogHandler) Handle(ctx context.Context, message messaging.Mes
 		}
 
 		wasFinished = telemetry.JobFinished(scanJob)
+		if len(missing) > 0 {
+			meta.SetStatusCondition(&scanJob.Status.Conditions, metav1.Condition{
+				Type:               "ImagesSkipped",
+				Status:             metav1.ConditionTrue,
+				Reason:             "ImageNotFound",
+				Message:            fmt.Sprintf("Missing image references skipped: %d", len(missing)),
+				ObservedGeneration: scanJob.Generation,
+			})
+		} else {
+			meta.RemoveStatusCondition(&scanJob.Status.Conditions, "ImagesSkipped")
+		}
 		if len(discoveredImages) == 0 {
 			h.logger.InfoContext(ctx, "No images to process", "scanjob", scanJob.Name, "namespace", scanJob.Namespace)
 			scanJob.MarkComplete(v1alpha1.ReasonScanJobNoImagesToScan, "No images to process")
