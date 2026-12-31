@@ -5,7 +5,7 @@ ENVTEST_K8S_VERSION := 1.33.0
 # renovate: datasource=go depName=github.com/vektra/mockery/v3
 MOCKERY_VERSION := v3.9.2
 # renovate: datasource=go depName=github.com/losisin/helm-values-schema-json/v2
-HELM_VALUES_SCHEMA_JSON_VERSION := v2.6.1
+HELM_VALUES_SCHEMA_JSON_VERSION := v3.0.1
 
 CONTROLLER_GEN ?= go run sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_TOOLS_VERSION)
 ENVTEST ?= go run sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION)
